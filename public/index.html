@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bozkır Destanı — Orta Asya Türklüğü</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0a0703;
+      color: #f0e0b0;
+      font-family: 'Georgia', serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    header {
+      background: linear-gradient(180deg, #1c1106 0%, #0a0703 100%);
+      border-bottom: 2px solid #d4a920;
+      padding: 22px 20px 16px;
+      text-align: center;
+    }
+    .wolf-row { font-size: 1.8rem; letter-spacing: 8px; color: #c89828; margin-bottom: 6px; }
+    header h1 {
+      font-size: 2.4rem;
+      color: #e8bc22;
+      letter-spacing: 5px;
+      text-shadow: 0 0 24px #e8bc2244;
+    }
+    header p { color: #b89050; font-size: 0.88rem; margin-top: 5px; letter-spacing: 2px; }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 14px 40px;
+      gap: 18px;
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    /* ── APK Banner ── */
+    .apk-banner {
+      background: linear-gradient(135deg, #0e1f06 0%, #061408 100%);
+      border: 2px solid #4caf50;
+      border-radius: 14px;
+      padding: 18px 20px;
+      width: 100%;
+    }
+    .apk-banner h2 { color: #7ed957; font-size: 1.2rem; margin-bottom: 10px; }
+    .apk-steps { display: flex; flex-direction: column; gap: 7px; }
+    .apk-step {
+      display: flex; align-items: flex-start; gap: 10px;
+      background: #0b1806; border-radius: 8px; padding: 9px 12px;
+    }
+    .apk-step-num {
+      background: #4caf50; color: #0a1005; font-weight: bold;
+      border-radius: 50%; width: 24px; height: 24px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.85rem; flex-shrink: 0;
+    }
+    .apk-step-text { color: #c0e0a0; font-size: 0.9rem; line-height: 1.5; }
+    .apk-step-text a { color: #7ed957; font-weight: bold; text-decoration: none; }
+    .apk-step-text a:hover { text-decoration: underline; }
+    .apk-step-text code {
+      background: #142210; border: 1px solid #4caf5055;
+      border-radius: 4px; padding: 1px 5px; font-size: 0.82rem; color: #9ad870;
+    }
+    .apk-note { color: #6a8050; font-size: 0.82rem; border-top: 1px solid #4caf5033; padding-top: 8px; margin-top: 6px; }
+
+    /* ── Game Preview ── */
+    .game-preview {
+      width: 100%;
+      background: #0e0a02;
+      border: 2px solid #8a6812;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .preview-header {
+      background: linear-gradient(90deg, #1a1004, #100c02);
+      padding: 12px 18px;
+      border-bottom: 1px solid #6a5010;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .preview-header h3 { color: #d4a418; font-size: 1.1rem; }
+    .preview-header span { color: #7a6030; font-size: 0.85rem; margin-left: auto; }
+
+    /* HUD Bar */
+    .game-hud {
+      background: #120d03;
+      border-bottom: 1px solid #5a4010;
+      padding: 8px 12px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .hud-stat {
+      background: #1a1206;
+      border: 1px solid #4a3810;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 0.82rem;
+      flex: 1;
+      text-align: center;
+      min-width: 70px;
+    }
+
+    /* Map */
+    .map-container { position: relative; width: 100%; background: #b8a448; }
+    #gameMap { width: 100%; display: block; cursor: crosshair; touch-action: none; }
+
+    /* Panel */
+    .info-panel {
+      background: #110d03;
+      border-top: 1px solid #6a5010;
+      padding: 12px 16px;
+      min-height: 60px;
+      font-size: 0.88rem;
+      color: #c8a860;
+    }
+    .info-panel .panel-title { color: #e8b820; font-size: 1rem; font-weight: bold; margin-bottom: 4px; }
+    .info-panel .panel-body  { color: #a09060; font-size: 0.84rem; }
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .btn-row button {
+      flex: 1; min-width: 80px; padding: 8px 6px;
+      border: none; border-radius: 8px;
+      font-family: 'Georgia', serif; font-size: 0.84rem;
+      cursor: pointer; transition: filter 0.15s;
+    }
+    .btn-row button:hover { filter: brightness(1.25); }
+    .btn-attack  { background: #8a1010; color: #fff; }
+    .btn-rest    { background: #0d5520; color: #c0f0a0; }
+    .btn-recruit { background: #0d3565; color: #a0c0f0; }
+    .btn-bless   { background: #6a5805; color: #f0d878; }
+    .btn-upgrade { background: #55158a; color: #e0b0ff; }
+    .btn-close   { background: #2a2a2a; color: #ccc; }
+
+    /* Toast */
+    #toast {
+      position: absolute; top: 10px; left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.82); color: #f0d870;
+      padding: 6px 16px; border-radius: 8px;
+      font-size: 0.85rem; white-space: nowrap;
+      pointer-events: none; opacity: 0;
+      transition: opacity 0.3s;
+      max-width: 92%; text-align: center;
+    }
+
+    /* Joystick hint */
+    .joy-hint {
+      position: absolute; bottom: 20px; left: 18px;
+      width: 54px; height: 54px;
+      border: 2px solid rgba(255,255,255,0.18);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      pointer-events: none;
+    }
+    .joy-knob {
+      width: 22px; height: 22px;
+      background: rgba(255,220,60,0.30);
+      border-radius: 50%;
+    }
+
+    /* ── Sistem bilgisi ── */
+    .systems-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      width: 100%;
+    }
+    .system-card {
+      background: #0e0a02;
+      border: 1px solid #5a4210;
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .system-card h4 { color: #d4a418; font-size: 0.95rem; margin-bottom: 6px; }
+    .system-card p  { color: #907850; font-size: 0.82rem; line-height: 1.55; }
+
+    /* ── Log ── */
+    .event-log {
+      width: 100%;
+      background: #0c0800;
+      border: 1px solid #4a3810;
+      border-radius: 12px;
+      padding: 14px 16px;
+      max-height: 160px;
+      overflow-y: auto;
+    }
+    .event-log h4 { color: #d4a418; margin-bottom: 8px; font-size: 0.9rem; }
+    .log-entry { font-size: 0.82rem; color: #907850; padding: 2px 0; border-bottom: 1px solid #2a2010; }
+    .log-entry.good { color: #7ed870; }
+    .log-entry.bad  { color: #e06040; }
+    .log-entry.event{ color: #d4a040; }
+
+    footer {
+      text-align: center;
+      padding: 20px;
+      color: #604820;
+      font-size: 0.80rem;
+      border-top: 1px solid #2a1a06;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="wolf-row">🐺  ☽  🐺</div>
+  <h1>BOZKIR DESTANI</h1>
+  <p>Orta Asya Türklüğü · Oba · Savaş · Mitoloji · Godot 4.3 · Android</p>
+</header>
+
+<div class="container">
+
+  <!-- APK -->
+  <div class="apk-banner">
+    <h2>📱 Android APK İndir — GitHub Actions</h2>
+    <div class="apk-steps">
+      <div class="apk-step">
+        <div class="apk-step-num">1</div>
+        <div class="apk-step-text">
+          <a href="https://github.com/fidanhuseyin745-bit/Feth-i-alem/actions" target="_blank">github.com/fidanhuseyin745-bit/Feth-i-alem/actions</a> adresine git
+        </div>
+      </div>
+      <div class="apk-step">
+        <div class="apk-step-num">2</div>
+        <div class="apk-step-text">En son başarılı build'e tıkla → <strong>Artifacts</strong> bölümüne in → <code>BozkırDestanı-APK</code> indir</div>
+      </div>
+      <div class="apk-step">
+        <div class="apk-step-num">3</div>
+        <div class="apk-step-text">ZIP'i aç → APK dosyasını telefona kopyala → <strong>Ayarlar → Güvenlik → Bilinmeyen kaynaklar</strong> → Yükle</div>
+      </div>
+    </div>
+    <div class="apk-note">⚠ Debug APK'dır. Test amaçlıdır, Play Store'a yüklenmez. Tamamen oynanabilir.</div>
+  </div>
+
+  <!-- Oyun Önizlemesi -->
+  <div class="game-preview">
+    <div class="preview-header">
+      <h3>🗺 Bozkır Haritası — Web Önizleme</h3>
+      <span>Tıkla · Savaş · Yükselt</span>
+    </div>
+
+    <!-- HUD -->
+    <div class="game-hud">
+      <div class="hud-stat" id="hud-altin">🪙 <span id="altin">500</span></div>
+      <div class="hud-stat" id="hud-savascı">⚔ <span id="savascı">120</span></div>
+      <div class="hud-stat" id="hud-yiyecek">🍖 <span id="yiyecek">300</span></div>
+      <div class="hud-stat" id="hud-moral">💙 <span id="moral">85</span></div>
+      <div class="hud-stat" id="hud-seviye">Sv.<span id="seviye">1</span></div>
+      <div class="hud-stat" id="hud-gun">Gün <span id="gun">1</span></div>
+    </div>
+
+    <!-- Harita -->
+    <div class="map-container">
+      <canvas id="gameMap" width="860" height="560"></canvas>
+      <div id="toast"></div>
+      <div class="joy-hint"><div class="joy-knob"></div></div>
+    </div>
+
+    <!-- Bilgi Paneli -->
+    <div class="info-panel" id="infoPanel">
+      <div class="panel-title">🗺 Orta Asya Bozkırı</div>
+      <div class="panel-body" id="panelBody">Bir obaya veya yaratığa tıkla. Sol altta joystick (telefon), sağ taraf etkileşim.</div>
+      <div class="btn-row" id="btnRow"></div>
+    </div>
+  </div>
+
+  <!-- Olay Günlüğü -->
+  <div class="event-log" id="eventLog">
+    <h4>📜 Olay Günlüğü</h4>
+    <div class="log-entry event">🌅 Gün 1 — Yolculuk başladı. Bozkırı keşfet!</div>
+  </div>
+
+  <!-- Oyun Sistemleri -->
+  <div class="systems-grid">
+    <div class="system-card">
+      <h4>🕹 Mobil Kontroller</h4>
+      <p>Sol yarı: <strong>Virtual Joystick</strong> — sürükleyerek hareket et.<br>
+      İki parmak: <strong>Pinch Zoom</strong> — haritayı büyüt/küçült.<br>
+      Sağ yarıya tap: oba/yaratık seç.</p>
+    </div>
+    <div class="system-card">
+      <h4>⬆ Oba Yükseltme</h4>
+      <p>Her obayı 3 seviyeye kadar yükselt.<br>
+      Sv.2: 300 altın → +40 gelir, +50 asker<br>
+      Sv.3: 700 altın → +40 gelir, +50 asker<br>
+      Yüksek seviye = çok gelir = güçlü ordu.</p>
+    </div>
+    <div class="system-card">
+      <h4>🌟 Seviye Sistemi</h4>
+      <p>Savaş ve bereketlerden <strong>XP</strong> kazan.<br>
+      Her seviyede +20 savaşçı, +5 at, +15 moral.<br>
+      Seviye ne kadar yüksekse ordun o kadar güçlü.</p>
+    </div>
+    <div class="system-card">
+      <h4>⚔ Düşman Akını</h4>
+      <p>Yaratıklar zamanla obalara saldırır.<br>
+      Oba sağlığı düşükse geliri azalır.<br>
+      Daha uzun beklersen düşmanlar güçlenir.<br>
+      Hızlı hareket et, hızlı kazan!</p>
+    </div>
+    <div class="system-card">
+      <h4>🎲 Rastgele Olaylar</h4>
+      <p>Her gün rastgele bir olay gerçekleşebilir:<br>
+      Tüccarlar (+altın), hasat (+yiyecek),<br>
+      gönüllüler (+asker), fırtına (-yiyecek),<br>
+      firar (-asker).</p>
+    </div>
+    <div class="system-card">
+      <h4>🐺 Türk Mitolojisi</h4>
+      <p><strong>İyi varlıklar:</strong> Bozkurt, Umay Ana, Ak Sakallı → bereket ver.<br>
+      <strong>Düşmanlar:</strong> Tepegöz, Azdaha, Konakayan, Dev Ata, Albastı, Ejderha.<br>
+      Ejderha'yı öldür → zafer!</p>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  Bozkır Destanı · Godot 4.3 · GDScript · Android APK · Orta Asya Türklüğü
+</footer>
+
+<script>
+// ── Oyun Durumu ──────────────────────────────────────────────────────────────
+const state = {
+  altin: 500, savascı: 120, yiyecek: 300, moral: 85,
+  seviye: 1, exp: 0, expGereken: 500, gun: 1,
+  playerPos: { x: 200, y: 300 },
+  selectedId: null,
+  selectedType: null,
+};
+
+const OBALAR = {
+  ana_oba:  { name:"Ana Oba",         pos:{x:200,y:300}, gelir:50,  savascı:80,  seviye:1, saglik:100, ikon:"🏕" },
+  oguz:     { name:"Oğuzlar Obası",   pos:{x:380,y:195}, gelir:80,  savascı:150, seviye:1, saglik:100, ikon:"🏕" },
+  kipcak:   { name:"Kıpçaklar Obası", pos:{x:580,y:175}, gelir:90,  savascı:200, seviye:1, saglik:100, ikon:"🏕" },
+  karluk:   { name:"Karluklar Obası", pos:{x:720,y:280}, gelir:70,  savascı:130, seviye:1, saglik:100, ikon:"🏕" },
+  uygur:    { name:"Uygurlar Obası",  pos:{x:640,y:420}, gelir:95,  savascı:160, seviye:1, saglik:100, ikon:"🏕" },
+  kirgiz:   { name:"Kırgızlar Obası", pos:{x:140,y:420}, gelir:60,  savascı:110, seviye:1, saglik:100, ikon:"🏕" },
+};
+
+const YARATIKLAR = [
+  { id:"tepegoz",  name:"Tepegöz",       pos:{x:330,y:370}, guc:280, hostile:true,  exp:150,  renk:"#C05619", aciklama:"Tek gözlü bozkır devi." },
+  { id:"ejderha",  name:"Ejderha",       pos:{x:760,y:345}, guc:850, hostile:true,  exp:1000, renk:"#D81010", aciklama:"Bozkırın ateş ejderi. ANA DÜŞMAN!" },
+  { id:"azdaha",   name:"Azdaha",        pos:{x:490,y:285}, guc:420, hostile:true,  exp:220,  renk:"#66B81E", aciklama:"Kötü ruhun dev yılanı." },
+  { id:"konakayan",name:"Konakayan",     pos:{x:230,y:175}, guc:190, hostile:true,  exp:100,  renk:"#333338", aciklama:"Karanlık kara kurt." },
+  { id:"dev_ata",  name:"Dev Ata",       pos:{x:555,y:460}, guc:550, hostile:true,  exp:300,  renk:"#A58033", aciklama:"Kum çölünün devi." },
+  { id:"albasti",  name:"Albastı",       pos:{x:440,y:500}, guc:160, hostile:true,  exp:80,   renk:"#9E38C8", aciklama:"Gecelerin kötü ruhu." },
+  { id:"bozkurt",  name:"Bozkurt",       pos:{x:285,y:245}, guc:0,   hostile:false, exp:60,   renk:"#E6E6D0", aciklama:"Türk'ün kutsal rehberi.", bereket:{savascı:50,moral:15} },
+  { id:"umay_ana", name:"Umay Ana",      pos:{x:455,y:355}, guc:0,   hostile:false, exp:120,  renk:"#EAC833", aciklama:"Koruyucu tanrıça.",       bereket:{savascı:80,altin:200,moral:20} },
+  { id:"ak_sakalli",name:"Ak Sakallı",  pos:{x:375,y:455}, guc:0,   hostile:false, exp:100,  renk:"#E0C88C", aciklama:"Ülgen'in bilge elçisi.",   bereket:{altin:600,yiyecek:150} },
+];
+
+const W = 860, H = 560;
+const scaleX = W / 900, scaleY = H / 700;
+
+let yaratiklar = YARATIKLAR.map(y => ({...y, pos:{...y.pos}, alive:true}));
+let obalar = {};
+for (let k in OBALAR) obalar[k] = {...OBALAR[k], pos:{...OBALAR[k].pos}};
+
+// ── Canvas Çizimi ─────────────────────────────────────────────────────────────
+const canvas = document.getElementById('gameMap');
+const ctx    = canvas.getContext('2d');
+
+function scaleP(p) { return { x: p.x * scaleX, y: p.y * scaleY }; }
+
+function drawMap() {
+  ctx.clearRect(0, 0, W, H);
+
+  // Zemin
+  ctx.fillStyle = '#AE9A45'; ctx.fillRect(0, 0, W, H);
+
+  // Kuzey çimen
+  ctx.fillStyle = '#7A9438'; ctx.fillRect(0, 0, W, 178*scaleY);
+  ctx.fillStyle = '#7E9840'; ctx.fillRect(0, 155*scaleY, 330*scaleX, 118*scaleY);
+
+  // Kum çölü
+  ctx.fillStyle = '#D8BE5E';
+  ctx.beginPath();
+  ctx.moveTo(510*scaleX, 428*scaleY); ctx.lineTo(W, 375*scaleY);
+  ctx.lineTo(W, H); ctx.lineTo(472*scaleX, H); ctx.closePath(); ctx.fill();
+
+  // Seyhun ırmağı
+  ctx.fillStyle = 'rgba(46,108,185,0.70)';
+  ctx.beginPath();
+  ctx.moveTo(0, 326*scaleY); ctx.lineTo(W, 293*scaleY);
+  ctx.lineTo(W, 314*scaleY); ctx.lineTo(0, 346*scaleY); ctx.closePath(); ctx.fill();
+
+  // Ceyhun ırmağı
+  ctx.fillStyle = 'rgba(46,108,185,0.55)';
+  ctx.beginPath();
+  ctx.moveTo(0, 496*scaleY); ctx.lineTo(625*scaleX, 468*scaleY);
+  ctx.lineTo(625*scaleX, 486*scaleY); ctx.lineTo(0, 514*scaleY); ctx.closePath(); ctx.fill();
+
+  // Altay dağları
+  [[40,80],[80,55],[120,72],[160,48],[200,68],[240,52],[280,70]].forEach(([px,py]) => {
+    drawDag(scaleP({x:px,y:py}), 28*scaleX, 36*scaleY);
+  });
+
+  // Tanrı dağları
+  [[620,90],[665,65],[710,78],[755,52],[800,70],[845,55]].forEach(([px,py]) => {
+    drawDag(scaleP({x:px,y:py}), 25*scaleX, 32*scaleY);
+  });
+
+  // Yollar
+  const YOLLAR = [['ana_oba','oguz'],['oguz','kipcak'],['kipcak','karluk'],
+                  ['karluk','uygur'],['ana_oba','kirgiz'],['oguz','uygur']];
+  YOLLAR.forEach(([a,b]) => {
+    if (!obalar[a] || !obalar[b]) return;
+    const p1 = scaleP(obalar[a].pos), p2 = scaleP(obalar[b].pos);
+    ctx.setLineDash([8,6]); ctx.strokeStyle='rgba(185,138,55,0.45)'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(p1.x,p1.y); ctx.lineTo(p2.x,p2.y); ctx.stroke();
+    ctx.setLineDash([]);
+  });
+
+  // Obalar
+  for (let oid in obalar) {
+    const oba = obalar[oid];
+    const p   = scaleP(oba.pos);
+    const sag = oba.saglik / 100;
+    const renk = sag > 0.5 ? '#EAC220' : '#E86820';
+
+    ctx.beginPath(); ctx.arc(p.x, p.y, 14*scaleX, 0, Math.PI*2);
+    ctx.fillStyle = renk + '33'; ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x, p.y, 10*scaleX, 0, Math.PI*2);
+    ctx.fillStyle = renk; ctx.fill();
+
+    // Seviye yıldızı
+    for (let i = 0; i < oba.seviye - 1; i++) {
+      ctx.beginPath(); ctx.arc(p.x + (i-0.5)*9*scaleX, p.y - 17*scaleY, 3.5*scaleX, 0, Math.PI*2);
+      ctx.fillStyle = '#FFE050'; ctx.fill();
+    }
+    // Sağlık çubuğu
+    const bw = 22*scaleX;
+    ctx.fillStyle='#3a1a0a'; ctx.fillRect(p.x-bw/2, p.y+11*scaleY, bw, 3*scaleY);
+    ctx.fillStyle='#38e840'; ctx.fillRect(p.x-bw/2, p.y+11*scaleY, bw*sag, 3*scaleY);
+
+    ctx.fillStyle='rgba(255,235,150,0.88)'; ctx.font=`${10*scaleX}px Georgia`;
+    ctx.textAlign='center'; ctx.fillText(oba.name, p.x, p.y+20*scaleY);
+  }
+
+  // Yaratıklar
+  yaratiklar.filter(y=>y.alive).forEach(y => {
+    const p = scaleP(y.pos);
+    ctx.beginPath(); ctx.arc(p.x, p.y, 11*scaleX, 0, Math.PI*2);
+    ctx.fillStyle = y.renk + '33'; ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x, p.y, 8*scaleX, 0, Math.PI*2);
+    ctx.strokeStyle = y.renk; ctx.lineWidth = y.hostile ? 2 : 2.5; ctx.stroke();
+    ctx.fillStyle = y.hostile ? '#fff' : '#ffe060'; ctx.font=`${13*scaleX}px serif`;
+    ctx.textAlign='center'; ctx.fillText(y.hostile?'☠':'✦', p.x, p.y+5*scaleY);
+  });
+
+  // Oyuncu
+  const pp = scaleP(state.playerPos);
+  ctx.beginPath(); ctx.arc(pp.x, pp.y, 14*scaleX, 0, Math.PI*2);
+  ctx.fillStyle='rgba(255,215,16,0.22)'; ctx.fill();
+  ctx.beginPath(); ctx.arc(pp.x, pp.y, 9*scaleX, 0, Math.PI*2);
+  ctx.strokeStyle='#FFD810'; ctx.lineWidth=2.5; ctx.stroke();
+  ctx.fillStyle='#FFD810'; ctx.font=`${15*scaleX}px serif`;
+  ctx.textAlign='center'; ctx.fillText('🐎', pp.x, pp.y+5*scaleY);
+
+  // Minimap (sağ üst)
+  drawMinimap();
+}
+
+function drawDag(p, hw, h) {
+  ctx.beginPath(); ctx.moveTo(p.x-hw,p.y); ctx.lineTo(p.x,p.y-h); ctx.lineTo(p.x+hw,p.y);
+  ctx.fillStyle='#72665000'; ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#726650'; ctx.beginPath();
+  ctx.moveTo(p.x-hw,p.y); ctx.lineTo(p.x,p.y-h); ctx.lineTo(p.x+hw,p.y); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#E0E0EA'; ctx.beginPath();
+  ctx.moveTo(p.x-hw*0.38,p.y-h+h*0.38); ctx.lineTo(p.x,p.y-h); ctx.lineTo(p.x+hw*0.38,p.y-h+h*0.38);
+  ctx.closePath(); ctx.fill();
+}
+
+function drawMinimap() {
+  const mw=120, mh=78, mx=W-mw-8, my=8;
+  ctx.fillStyle='rgba(12,8,2,0.88)'; ctx.fillRect(mx,my,mw,mh);
+  ctx.strokeStyle='rgba(180,140,30,0.55)'; ctx.lineWidth=1; ctx.strokeRect(mx,my,mw,mh);
+  const sx=mw/900, sy=mh/700;
+  for (let oid in obalar) {
+    const p=obalar[oid].pos;
+    ctx.beginPath(); ctx.arc(mx+p.x*sx, my+p.y*sy, 3, 0, Math.PI*2);
+    ctx.fillStyle='#EAC220'; ctx.fill();
+  }
+  yaratiklar.filter(y=>y.alive).forEach(y=>{
+    ctx.beginPath(); ctx.arc(mx+y.pos.x*sx, my+y.pos.y*sy, 2, 0, Math.PI*2);
+    ctx.fillStyle = y.hostile ? '#E03018' : '#E0B820'; ctx.fill();
+  });
+  ctx.beginPath(); ctx.arc(mx+state.playerPos.x*sx, my+state.playerPos.y*sy, 3.5, 0, Math.PI*2);
+  ctx.fillStyle='#FFE820'; ctx.fill();
+}
+
+// ── Tıklama Yönetimi ─────────────────────────────────────────────────────────
+canvas.addEventListener('click', e => {
+  const rect = canvas.getBoundingClientRect();
+  const cx = (e.clientX - rect.left) * (W / rect.width);
+  const cy = (e.clientY - rect.top)  * (H / rect.height);
+  const wx = cx / scaleX, wy = cy / scaleY;
+  handleClick(wx, wy);
+});
+
+function handleClick(wx, wy) {
+  // Oba kontrolü
+  for (let oid in obalar) {
+    const oba = obalar[oid];
+    const d = Math.hypot(oba.pos.x - wx, oba.pos.y - wy);
+    if (d < 28) { showObaPanel(oid); return; }
+  }
+  // Yaratık kontrolü
+  for (let y of yaratiklar) {
+    if (!y.alive) continue;
+    const d = Math.hypot(y.pos.x - wx, y.pos.y - wy);
+    if (d < 25) { showYaratikPanel(y.id); return; }
+  }
+  // Hareket
+  state.playerPos = {x: Math.max(0, Math.min(900, wx)), y: Math.max(0, Math.min(700, wy))};
+  clearPanel();
+  drawMap();
+}
+
+// ── Paneller ─────────────────────────────────────────────────────────────────
+function showObaPanel(oid) {
+  state.selectedId = oid; state.selectedType = 'oba';
+  const oba = obalar[oid];
+  const sev = oba.seviye;
+  const sag = Math.round(oba.saglik);
+  document.querySelector('.panel-title').textContent = oba.ikon + ' ' + oba.name + ' (Sv.' + sev + ')';
+  document.getElementById('panelBody').textContent =
+    'Savaşçı: ' + oba.savascı + '  Gelir: ' + oba.gelir + ' altın/gün  Sağlık: ' + sag + '%' +
+    (sev < 3 ? '  |  Yükselt: ' + [0,300,700][sev] + ' 🪙' : '  |  ★ MAKSİMUM');
+
+  const btns = document.getElementById('btnRow');
+  btns.innerHTML = '';
+  addBtn(btns, '🏕 Dinlen', 'btn-rest',    () => obaGir(oid));
+  addBtn(btns, '🪖 Asker Al','btn-recruit', () => askerAl(oid));
+  if (sev < 3) addBtn(btns, '⬆ Yükselt', 'btn-upgrade', () => obaYukselt(oid));
+  addBtn(btns, '✕',          'btn-close',  clearPanel);
+}
+
+function showYaratikPanel(yid) {
+  state.selectedId = yid; state.selectedType = 'yaratik';
+  const y = yaratiklar.find(v => v.id === yid);
+  if (!y || !y.alive) return;
+  document.querySelector('.panel-title').textContent = (y.hostile ? '💀 ' : '✨ ') + y.name;
+  document.getElementById('panelBody').textContent =
+    y.aciklama + (y.hostile ? '  Güç: ' + y.guc + '  XP: ' + y.exp : '');
+
+  const btns = document.getElementById('btnRow');
+  btns.innerHTML = '';
+  if (y.hostile) {
+    addBtn(btns, '⚔ Savaş!', 'btn-attack', () => savas(yid));
+  } else {
+    addBtn(btns, '✨ Bereket Al', 'btn-bless', () => bereket(yid));
+  }
+  addBtn(btns, '✕', 'btn-close', clearPanel);
+}
+
+function clearPanel() {
+  state.selectedId = null; state.selectedType = null;
+  document.querySelector('.panel-title').textContent = '🗺 Orta Asya Bozkırı';
+  document.getElementById('panelBody').textContent = 'Bir obaya veya yaratığa tıkla.';
+  document.getElementById('btnRow').innerHTML = '';
+}
+
+function addBtn(parent, text, cls, fn) {
+  const b = document.createElement('button');
+  b.textContent = text; b.className = cls;
+  b.onclick = fn; parent.appendChild(b);
+}
+
+// ── Oyun Eylemleri ───────────────────────────────────────────────────────────
+function obaGir(oid) {
+  const oba = obalar[oid];
+  state.yiyecek += 100; state.moral = Math.min(100, state.moral + 10);
+  const bonus = Math.floor(oba.savascı / 10);
+  state.savascı += bonus;
+  toast('🏕 Obada dinlendin. +100 yiyecek, +10 moral, +' + bonus + ' asker');
+  addLog('🏕 ' + oba.name + ' obasında dinlenildi', 'good');
+  updateHUD(); clearPanel(); drawMap();
+}
+
+function askerAl(oid) {
+  if (state.altin < 80) { toast('Altın yetmez! (80 gerek)'); return; }
+  state.altin -= 80; state.savascı += 30; state.at = (state.at||40) + 5;
+  toast('🪖 30 savaşçı, 5 at katıldı! -80 altın');
+  addLog('🪖 Asker toplandı (-80 altın)', 'good');
+  updateHUD(); clearPanel(); drawMap();
+}
+
+function obaYukselt(oid) {
+  const oba  = obalar[oid];
+  const sev  = oba.seviye;
+  const mal  = [0,300,700][sev];
+  if (state.altin < mal) { toast('Altın yetmez! (' + mal + ' gerek)'); return; }
+  state.altin -= mal;
+  oba.seviye++; oba.gelir += 40; oba.savascı += 50; oba.saglik = Math.min(100, oba.saglik + 20);
+  kazanExp(80);
+  toast('⬆ ' + oba.name + ' Seviye ' + oba.seviye + '! +40 gelir, +50 asker');
+  addLog('⬆ ' + oba.name + ' yükseltildi (Sv.' + oba.seviye + ')', 'good');
+  updateHUD(); showObaPanel(oid); drawMap();
+}
+
+function savas(yid) {
+  const y = yaratiklar.find(v => v.id === yid);
+  if (!y || !y.alive) return;
+  const gucFarki = state.savascı - y.guc * 0.7;
+  const kazandı  = gucFarki > 0 || Math.random() < 0.35;
+
+  if (kazandı) {
+    const ganım = y.guc * 2;
+    state.altin   += ganım;
+    state.savascı  = Math.max(0, state.savascı - Math.floor(y.guc * 0.15));
+    kazanExp(y.exp);
+    y.alive = false;
+    if (yid === 'ejderha') {
+      toast('🐺 EJDERHA YENİLDİ! BOZKIR ÖZGÜR! 🐺');
+      addLog('🏆 ZAFER — Ejderha yenildi! Bozkır Destanı tamamlandı!', 'good');
+    } else {
+      toast('⚔ Zafer! +' + ganım + ' altın, +' + y.exp + ' XP');
+      addLog('⚔ ' + y.name + ' yenildi (+' + ganım + ' altın, +' + y.exp + ' XP)', 'good');
+    }
+  } else {
+    state.savascı = Math.max(0, state.savascı - Math.floor(y.guc * 0.50));
+    state.moral   = Math.max(0, state.moral - 15);
+    toast('💀 Yenilgi! Ordudan kayıp verildi.');
+    addLog('💀 ' + y.name + ' karşısında yenilgi', 'bad');
+  }
+  updateHUD(); clearPanel(); drawMap();
+}
+
+function bereket(yid) {
+  const y = yaratiklar.find(v => v.id === yid);
+  if (!y || !y.alive || !y.bereket) return;
+  const b = y.bereket;
+  let msg = '✨ ';
+  if (b.savascı) { state.savascı += b.savascı; msg += '+'+b.savascı+' savaşçı '; }
+  if (b.altin)   { state.altin   += b.altin;   msg += '+'+b.altin+' altın '; }
+  if (b.yiyecek) { state.yiyecek += b.yiyecek; msg += '+'+b.yiyecek+' yiyecek '; }
+  if (b.moral)   { state.moral    = Math.min(100, state.moral + b.moral); msg += '+'+b.moral+' moral '; }
+  kazanExp(y.exp); y.alive = false;
+  toast(msg.trim()); addLog(msg.trim(), 'good');
+  updateHUD(); clearPanel(); drawMap();
+}
+
+function kazanExp(miktar) {
+  state.exp += miktar;
+  while (state.exp >= state.expGereken) {
+    state.exp      -= state.expGereken;
+    state.seviye++;
+    state.expGereken = Math.floor(state.expGereken * 1.5);
+    state.savascı += 20; state.at = (state.at||40) + 5; state.moral = Math.min(100, state.moral + 15);
+    toast('⬆ SEVİYE ' + state.seviye + '! +20 savaşçı, +5 at, +15 moral');
+    addLog('⬆ Seviye ' + state.seviye + ' olundu!', 'event');
+  }
+}
+
+// ── HUD & Log ─────────────────────────────────────────────────────────────────
+function updateHUD() {
+  document.getElementById('altin').textContent   = state.altin;
+  document.getElementById('savascı').textContent = state.savascı;
+  document.getElementById('yiyecek').textContent = state.yiyecek;
+  document.getElementById('moral').textContent   = state.moral;
+  document.getElementById('seviye').textContent  = state.seviye;
+  document.getElementById('gun').textContent     = state.gun;
+}
+
+function addLog(msg, type='') {
+  const log  = document.getElementById('eventLog');
+  const div  = document.createElement('div');
+  div.className = 'log-entry ' + type;
+  div.textContent = msg;
+  log.appendChild(div);
+  log.scrollTop = log.scrollHeight;
+}
+
+let toastTimer = null;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.style.opacity = '1';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.opacity='0'; }, 2800);
+}
+
+// ── Gün döngüsü ───────────────────────────────────────────────────────────────
+setInterval(() => {
+  state.gun++;
+  let gelir = 0;
+  for (let oid in obalar) {
+    const oba = obalar[oid];
+    const oran = oba.saglik / 100;
+    gelir += Math.round(oba.gelir * oran);
+  }
+  state.altin   += gelir;
+  state.yiyecek  = Math.max(0, state.yiyecek - 15);
+
+  // Düşman akını
+  const aktif = yaratiklar.filter(y => y.alive && y.hostile);
+  if (aktif.length > 0) {
+    const raider  = aktif[Math.floor(Math.random() * aktif.length)];
+    const obaKeys = Object.keys(obalar);
+    const hedefOid = obaKeys[Math.floor(Math.random() * obaKeys.length)];
+    const hasar   = Math.round(raider.guc * 0.10 * (1 + state.gun * 0.02));
+    obalar[hedefOid].saglik = Math.max(0, obalar[hedefOid].saglik - hasar);
+    addLog('⚔ ' + raider.name + ' → ' + obalar[hedefOid].name + ' -' + hasar + ' sağlık', 'bad');
+  }
+
+  // Rastgele olay
+  const r = Math.random();
+  let olayMesaj = '';
+  if (r < 0.12) { const b=80+Math.floor(Math.random()*100); state.altin+=b;   olayMesaj='🐎 Tüccarlar: +'+b+' altın'; }
+  else if (r < 0.22) { const b=30+Math.floor(Math.random()*50); state.yiyecek+=b; olayMesaj='🌾 Hasat: +'+b+' yiyecek'; }
+  else if (r < 0.30) { const k=15+Math.floor(Math.random()*30); state.yiyecek=Math.max(0,state.yiyecek-k); olayMesaj='🌪 Fırtına: -'+k+' yiyecek'; }
+
+  addLog('🌅 Gün ' + state.gun + ' — +' + gelir + ' altın' + (olayMesaj?' | '+olayMesaj:''), 'event');
+  if (olayMesaj) toast('🌅 Gün ' + state.gun + '\n' + olayMesaj);
+  else toast('🌅 Gün ' + state.gun + ' — +' + gelir + ' altın');
+
+  updateHUD(); drawMap();
+}, 9000);
+
+// ── Başlat ────────────────────────────────────────────────────────────────────
+updateHUD();
+drawMap();
+</script>
+</body>
+</html>

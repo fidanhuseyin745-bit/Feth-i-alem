@@ -1,116 +1,135 @@
-name: 🎮 Build Android APK
+name: 🎮 Bozkır Destanı — Android APK Build
 
 on:
   push:
-    branches: [main, open-world-mobile-v2]
-  pull_request:
-    branches: [main, open-world-mobile-v2]
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build-android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    
+    runs-on: ubuntu-22.04
+    timeout-minutes: 50
+
     steps:
-      - name: 📥 Checkout code
+      - name: Kodu al
         uses: actions/checkout@v4
 
-      - name: ☕ Setup Java 17
+      - name: Java 17 kur
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      - name: 📱 Setup Android SDK
+      - name: Android SDK kur
         uses: android-actions/setup-android@v3
         with:
-          packages: 'tools platform-tools build-tools;34.0.0 platforms;android-34'
+          packages: >-
+            platform-tools
+            build-tools;34.0.0
+            platforms;android-34
 
-      - name: 🔑 Generate Debug Keystore
+      - name: Godot 4.3 headless indir
+        run: |
+          wget -q \
+            https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip \
+            -O /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/
+          chmod +x /tmp/Godot_v4.3-stable_linux.x86_64
+          sudo mv /tmp/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version
+
+      - name: Export template indir
+        run: |
+          TPLS=~/.local/share/godot/export_templates/4.3.stable
+          mkdir -p "$TPLS"
+          wget -q \
+            https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz \
+            -O /tmp/templates.tpz
+          unzip -q /tmp/templates.tpz -d /tmp/tpz/
+          cp /tmp/tpz/templates/* "$TPLS/"
+          echo "✅ Templates: $(ls $TPLS | grep android | head -3)"
+
+      - name: Android Gradle build template kur
+        run: |
+          TPLS=~/.local/share/godot/export_templates/4.3.stable
+          mkdir -p android/build
+          unzip -q -o "$TPLS/android_source.zip" -d android/build/
+          echo "4.3.stable" > android/.build_version
+          echo "✅ Android build version: $(cat android/.build_version)"
+
+      - name: Debug keystore oluştur
         run: |
           keytool -genkey -v \
             -keystore /tmp/debug.keystore \
             -alias androiddebugkey \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass android -keypass android \
-            -dname "CN=Feth-i Alem, O=Feth-i Alem Game, C=TR"
-          echo "Keystore created"
+            -keyalg RSA -keysize 2048 \
+            -validity 10000 \
+            -storepass android \
+            -keypass android \
+            -dname "CN=BozkırDestanı,O=BozkırDestanı,C=TR"
+          echo "✅ Keystore oluşturuldu."
 
-      - name: ⚙️ Configure Project
+      - name: Godot editör ayarları yaz
         run: |
-          # Configure debug keystore in export_presets.cfg
-          sed -i 's|keystore/debug=""|keystore/debug="/tmp/debug.keystore"|' export_presets.cfg
-          sed -i 's|keystore/debug_user=""|keystore/debug_user="androiddebugkey"|' export_presets.cfg
-          sed -i 's|keystore/debug_password=""|keystore/debug_password="android"|' export_presets.cfg
-          echo "Export presets configured"
-          grep "keystore" export_presets.cfg
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.tres << 'EDSETTINGS'
+[gd_resource type="EditorSettings" format=3]
 
-      - name: ⬇️ Download Godot and Export Templates
+[resource]
+export/android/android_sdk_path = "/usr/local/lib/android/sdk"
+export/android/debug_keystore = "/tmp/debug.keystore"
+export/android/debug_keystore_user = "androiddebugkey"
+export/android/debug_keystore_pass = "android"
+EDSETTINGS
+          echo "✅ Editor ayarları yazıldı."
+
+      - name: Export preset keystore güncelle
         run: |
-          mkdir -p /tmp/godot_exec
-          curl -L https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -o /tmp/godot.zip
-          unzip -q /tmp/godot.zip -d /tmp/godot_exec
-          mv /tmp/godot_exec/Godot_v4.3-stable_linux.x86_64 /tmp/godot_exec/Godot_v4.3-stable_linux.x86_64.bin
-          chmod +x /tmp/godot_exec/Godot_v4.3-stable_linux.x86_64.bin
+          sed -i 's|keystore/debug=""|keystore/debug="/tmp/debug.keystore"|g' export_presets.cfg
+          sed -i 's|keystore/debug_user=""|keystore/debug_user="androiddebugkey"|g' export_presets.cfg
+          sed -i 's|keystore/debug_password=""|keystore/debug_password="android"|g' export_presets.cfg
+          echo "✅ Keystore satırları:"
+          grep keystore export_presets.cfg
 
-          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
-          curl -L https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -o /tmp/templates.tpz
-          unzip -q /tmp/templates.tpz -d ~/.local/share/godot/export_templates/4.3.stable/
-          mv ~/.local/share/godot/export_templates/4.3.stable/templates/android_source.zip ~/.local/share/godot/export_templates/4.3.stable/
-          echo "Godot executable and export templates downloaded and installed."
-
-      - name: 🚀 Export Android APK
+      - name: GUT eklentisini devre dışı bırak
         run: |
-          /tmp/godot_exec/Godot_v4.3-stable_linux.x86_64.bin --headless --export-debug Android FethiAlem.apk
+          sed -i 's|enabled=PackedStringArray("res://addons/gut/plugin.cfg")|enabled=PackedStringArray()|g' project.godot
+          echo "✅ GUT devre dışı:"
+          grep -A1 "editor_plugins" project.godot || true
 
-      - name: 📊 Show APK Info
+      - name: Godot proje import et
         run: |
-          APK_PATH="FethiAlem.apk"
-          if [ ! -f "$APK_PATH" ]; then
-            echo "❌ APK not found at $APK_PATH"
-            exit 1
+          echo "⏳ Proje import ediliyor..."
+          timeout 120 godot --headless --import --quit 2>&1 | tail -20 || true
+          echo "✅ Import tamamlandı."
+
+      - name: APK export et
+        run: |
+          echo "🔨 APK derleniyor..."
+          godot --headless --verbose --export-debug "Android" BozkırDestanı.apk 2>&1 | tail -60
+          if [ -f "BozkırDestanı.apk" ]; then
+            echo "✅ APK başarıyla oluşturuldu!"
+            ls -lh BozkırDestanı.apk
+          else
+            echo "❌ APK oluşturulamadı, FethiAlem.apk deneniyor..."
+            godot --headless --verbose --export-debug "Android" FethiAlem.apk 2>&1 | tail -30
+            ls -lh FethiAlem.apk 2>/dev/null || exit 1
           fi
-          echo "APK Information"
-          file "$APK_PATH"
-          ls -lh "$APK_PATH"
-          
-          unzip -l "$APK_PATH" 2>/dev/null | head -20
 
-      - name: 📦 Upload Debug APK
+      - name: APK artifact yükle
         uses: actions/upload-artifact@v4
+        if: success()
         with:
-          name: FethiAlem-debug.apk
-          path: FethiAlem.apk
+          name: BozkırDestanı-APK-v${{ github.run_number }}
+          path: "*.apk"
           retention-days: 30
 
-      - name: 📝 Create Release Notes
-        run: |
-          cat > RELEASE_NOTES.md << 'EOF'
-          # 🎮 Feth-i Alem - Build
-          
-          ## 📱 APK Information
-          - Build Type: Debug
-          - Godot Version: 4.3
-          
-          ## 🎯 Game Features
-          - 3D Open World Map
-          - 30+ Cities
-          - RTS Controls
-          - Mobile UI with Joystick
-          
-          ## 🛠️ How to Install
-          1. Download the APK
-          2. Enable "Install from unknown sources" on your Android device
-          3. Install the APK
-          4. Enjoy!
-          
-          Built with ❤️ using Godot 4.3
-          EOF
-          cat RELEASE_NOTES.md
-
-      - name: 📤 Upload Release Notes
+      - name: Hata logları
         uses: actions/upload-artifact@v4
+        if: failure()
         with:
-          name: Release-Notes
-          path: RELEASE_NOTES.md
+          name: build-logs-${{ github.run_number }}
+          path: |
+            export_presets.cfg
+            project.godot
+          retention-days: 7

@@ -12,10 +12,10 @@ script = ExtResource("1_bozkir")
 create_preview_camera = false
 
 [node name="MeteHan" type="CharacterBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 14)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 16)
 script = ExtResource("2_metehan")
-camera_distance = 5.5
-camera_height = 2.6
+camera_distance = 6.0
+camera_height = 3.0
 
 [node name="DostAlpBirligi" type="Node3D" parent="."]
 

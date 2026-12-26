@@ -642,6 +642,13 @@ func _update_camera(_delta: float) -> void:
 		0.0
 	)
 	_camera.position = Vector3(0.0, 0.0, camera_distance + (2.5 if is_mounted else 0.0)) + shake_offset
+	var worlds: Array[Node] = get_tree().get_nodes_in_group("world_bootstrap")
+	if not worlds.is_empty() and worlds[0].has_method("get_terrain_height"):
+		var cam_pos: Vector3 = _camera.global_position
+		var min_y: float = float(worlds[0].call("get_terrain_height", cam_pos.x, cam_pos.z)) + 1.2
+		if cam_pos.y < min_y:
+			cam_pos.y = min_y
+			_camera.global_position = cam_pos
 
 
 func add_camera_shake(amount: float) -> void:

@@ -1,0 +1,493 @@
+extends CharacterBody3D
+
+## ÖTÜKEN: Kök Börü — Mete Han 3D Oyuncu Kontrolcüsü
+## Godot 4.3+ / Statik tipli GDScript / Multi-touch + klavye uyumlu
+## Harici .glb/.png/.wav kullanmadan temel 3D şekiller ve StandardMaterial3D ile oluşur.
+
+signal stats_changed(health: float, max_health: float, stamina: float, max_stamina: float, kut: int)
+signal mount_state_changed(is_mounted: bool)
+signal akkilic_attack_performed(combo_step: int, damage: int)
+signal block_state_changed(is_blocking: bool)
+signal islikli_ok_fired(target: Node3D, origin: Vector3, direction: Vector3)
+signal yada_storm_activated(center: Vector3, radius: float, damage: int)
+signal alp_rally_requested(target_enemy: Node3D, alert_position: Vector3)
+signal player_defeated
+
+const GRAVITY: float = 24.0
+const FOOT_SPEED: float = 6.8
+const MOUNTED_SPEED: float = 13.5
+const FOOT_TURN_SPEED: float = 10.0
+const MOUNTED_TURN_SPEED: float = 5.2
+
+const AKKILIC_COMBO_MAX: int = 3
+const AKKILIC_COOLDOWN: float = 0.42
+const AKKILIC_COMBO_RESET_TIME: float = 1.25
+const AKKILIC_RANGE: float = 3.2
+const BLOCK_DAMAGE_MULTIPLIER: float = 0.35
+
+const ISLIKLI_OK_COOLDOWN: float = 0.9
+const ISLIKLI_OK_RANGE: float = 28.0
+const YADA_STORM_COOLDOWN: float = 8.0
+const YADA_STORM_RADIUS: float = 10.0
+const YADA_STORM_BASE_DAMAGE: int = 35
+
+const TOUCH_DRAG_SENSITIVITY: float = 0.0065
+const MAX_STAMINA_REGEN: float = 18.0
+const STAMINA_COST_ATTACK: float = 12.0
+const STAMINA_COST_BLOCK_PER_SEC: float = 8.0
+const STAMINA_COST_ARROW: float = 6.0
+
+@export var max_health: float = 120.0
+@export var max_stamina: float = 100.0
+@export var camera_distance: float = 8.5
+@export var camera_height: float = 3.8
+@export var game_data_node_path: NodePath = NodePath("/root/GameData")
+
+var health: float = 120.0
+var stamina: float = 100.0
+var kut: int = 50
+var is_mounted: bool = false
+var is_blocking: bool = false
+
+var _combo_step: int = 0
+var _combo_reset_timer: float = 0.0
+var _attack_cooldown_timer: float = 0.0
+var _arrow_cooldown_timer: float = 0.0
+var _yada_cooldown_timer: float = 0.0
+
+var _camera_yaw: float = 0.0
+var _camera_pitch: float = -0.32
+var _active_touch_positions: Dictionary = {}
+var _move_touch_id: int = -1
+var _move_touch_origin: Vector2 = Vector2.ZERO
+var _move_touch_vector: Vector2 = Vector2.ZERO
+var _camera_touch_id: int = -1
+
+var _visual_root: Node3D
+var _tulpar_root: Node3D
+var _shield_mesh: MeshInstance3D
+var _sword_mesh: MeshInstance3D
+var _camera_pivot: Node3D
+var _camera: Camera3D
+var _game_data: Node
+
+
+func _ready() -> void:
+	add_to_group("player")
+	health = max_health
+	stamina = max_stamina
+	_resolve_game_data()
+	_build_collision_and_visuals()
+	_build_camera_rig()
+	_sync_kut_from_game_data()
+	stats_changed.emit(health, max_health, stamina, max_stamina, kut)
+
+
+func _resolve_game_data() -> void:
+	if has_node(game_data_node_path):
+		_game_data = get_node(game_data_node_path)
+	elif get_tree().root.has_node("GameData"):
+		_game_data = get_tree().root.get_node("GameData")
+
+
+func _sync_kut_from_game_data() -> void:
+	if _game_data != null and _game_data.has_method("get_resource"):
+		kut = int(_game_data.call("get_resource", 4))
+
+
+func _make_material(albedo: Color, roughness: float = 0.85, metallic: float = 0.05, emission: Color = Color(0, 0, 0), emission_energy: float = 0.0) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = albedo
+	mat.roughness = roughness
+	mat.metallic = metallic
+	if emission_energy > 0.0:
+		mat.emission_enabled = true
+		mat.emission = emission
+		mat.emission_energy_multiplier = emission_energy
+	return mat
+
+
+func _build_collision_and_visuals() -> void:
+	if not has_node("CollisionShape3D"):
+		var col := CollisionShape3D.new()
+		col.name = "CollisionShape3D"
+		var capsule := CapsuleShape3D.new()
+		capsule.radius = 0.45
+		capsule.height = 1.8
+		col.shape = capsule
+		col.position = Vector3(0.0, 0.9, 0.0)
+		add_child(col)
+
+	_visual_root = Node3D.new()
+	_visual_root.name = "MeteHanModel"
+	add_child(_visual_root)
+
+	var armor_mat := _make_material(Color(0.28, 0.30, 0.34), 0.55, 0.55)
+	var robe_mat := _make_material(Color(0.58, 0.16, 0.14), 0.88, 0.0)
+	var skin_mat := _make_material(Color(0.76, 0.59, 0.44), 0.85, 0.0)
+	var sword_mat := _make_material(Color(0.90, 0.94, 1.0), 0.25, 0.85, Color(0.55, 0.80, 1.0), 0.7)
+	var shield_mat := _make_material(Color(0.45, 0.30, 0.16), 0.75, 0.25)
+
+	# Gövde
+	var torso_mesh := CylinderMesh.new()
+	torso_mesh.top_radius = 0.32
+	torso_mesh.bottom_radius = 0.38
+	torso_mesh.height = 1.05
+	torso_mesh.radial_segments = 8
+	var torso := MeshInstance3D.new()
+	torso.mesh = torso_mesh
+	torso.position = Vector3(0.0, 1.05, 0.0)
+	torso.material_override = armor_mat
+	_visual_root.add_child(torso)
+
+	# Kaftan etek
+	var skirt_mesh := CylinderMesh.new()
+	skirt_mesh.top_radius = 0.38
+	skirt_mesh.bottom_radius = 0.46
+	skirt_mesh.height = 0.55
+	skirt_mesh.radial_segments = 8
+	var skirt := MeshInstance3D.new()
+	skirt.mesh = skirt_mesh
+	skirt.position = Vector3(0.0, 0.42, 0.0)
+	skirt.material_override = robe_mat
+	_visual_root.add_child(skirt)
+
+	# Baş ve börk
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.24
+	head_mesh.height = 0.48
+	head_mesh.radial_segments = 8
+	head_mesh.rings = 5
+	var head := MeshInstance3D.new()
+	head.mesh = head_mesh
+	head.position = Vector3(0.0, 1.78, 0.0)
+	head.material_override = skin_mat
+	_visual_root.add_child(head)
+
+	# Akkılıç
+	var sword_mesh := BoxMesh.new()
+	sword_mesh.size = Vector3(0.09, 1.25, 0.18)
+	_sword_mesh = MeshInstance3D.new()
+	_sword_mesh.name = "Akkilic"
+	_sword_mesh.mesh = sword_mesh
+	_sword_mesh.position = Vector3(0.55, 1.15, -0.35)
+	_sword_mesh.rotation_degrees = Vector3(-18.0, 0.0, -10.0)
+	_sword_mesh.material_override = sword_mat
+	_visual_root.add_child(_sword_mesh)
+
+	# Kalkan
+	var shield_mesh := CylinderMesh.new()
+	shield_mesh.top_radius = 0.42
+	shield_mesh.bottom_radius = 0.42
+	shield_mesh.height = 0.08
+	shield_mesh.radial_segments = 10
+	_shield_mesh = MeshInstance3D.new()
+	_shield_mesh.name = "Kalkan"
+	_shield_mesh.mesh = shield_mesh
+	_shield_mesh.position = Vector3(-0.52, 1.12, -0.25)
+	_shield_mesh.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	_shield_mesh.material_override = shield_mat
+	_visual_root.add_child(_shield_mesh)
+
+	# Tulpar (at) modeli
+	_tulpar_root = Node3D.new()
+	_tulpar_root.name = "Tulpar"
+	_tulpar_root.visible = false
+	add_child(_tulpar_root)
+
+	var horse_mat := _make_material(Color(0.36, 0.22, 0.12), 0.9, 0.0)
+	var mane_mat := _make_material(Color(0.14, 0.10, 0.08), 0.95, 0.0)
+
+	var body_mesh := BoxMesh.new()
+	body_mesh.size = Vector3(0.85, 0.72, 2.05)
+	var horse_body := MeshInstance3D.new()
+	horse_body.mesh = body_mesh
+	horse_body.position = Vector3(0.0, 0.95, 0.0)
+	horse_body.material_override = horse_mat
+	_tulpar_root.add_child(horse_body)
+
+	var neck_mesh := BoxMesh.new()
+	neck_mesh.size = Vector3(0.42, 0.75, 0.45)
+	var horse_neck := MeshInstance3D.new()
+	horse_neck.mesh = neck_mesh
+	horse_neck.position = Vector3(0.0, 1.42, -0.95)
+	horse_neck.rotation_degrees = Vector3(28.0, 0.0, 0.0)
+	horse_neck.material_override = mane_mat
+	_tulpar_root.add_child(horse_neck)
+
+	var leg_offsets: Array[Vector3] = [
+		Vector3(-0.28, 0.35, -0.75),
+		Vector3(0.28, 0.35, -0.75),
+		Vector3(-0.28, 0.35, 0.75),
+		Vector3(0.28, 0.35, 0.75)
+	]
+	for leg_pos: Vector3 in leg_offsets:
+		var leg_mesh := CylinderMesh.new()
+		leg_mesh.top_radius = 0.09
+		leg_mesh.bottom_radius = 0.07
+		leg_mesh.height = 0.7
+		leg_mesh.radial_segments = 6
+		var leg := MeshInstance3D.new()
+		leg.mesh = leg_mesh
+		leg.position = leg_pos
+		leg.material_override = horse_mat
+		_tulpar_root.add_child(leg)
+
+
+func _build_camera_rig() -> void:
+	_camera_pivot = Node3D.new()
+	_camera_pivot.name = "CameraPivot"
+	_camera_pivot.position = Vector3(0.0, camera_height, 0.0)
+	add_child(_camera_pivot)
+
+	_camera = Camera3D.new()
+	_camera.name = "PlayerCamera"
+	_camera.position = Vector3(0.0, 0.0, camera_distance)
+	_camera.fov = 58.0
+	_camera.far = 320.0
+	_camera.current = true
+	_camera_pivot.add_child(_camera)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		var viewport_w: float = get_viewport().get_visible_rect().size.x
+		if touch.pressed:
+			_active_touch_positions[touch.index] = touch.position
+			if touch.position.x < viewport_w * 0.5 and _move_touch_id == -1:
+				_move_touch_id = touch.index
+				_move_touch_origin = touch.position
+				_move_touch_vector = Vector2.ZERO
+			elif _camera_touch_id == -1:
+				_camera_touch_id = touch.index
+		else:
+			_active_touch_positions.erase(touch.index)
+			if touch.index == _move_touch_id:
+				_move_touch_id = -1
+				_move_touch_vector = Vector2.ZERO
+			if touch.index == _camera_touch_id:
+				_camera_touch_id = -1
+	elif event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		_active_touch_positions[drag.index] = drag.position
+		if drag.index == _move_touch_id:
+			var delta_vec: Vector2 = (drag.position - _move_touch_origin) / 80.0
+			_move_touch_vector = delta_vec.limit_length(1.0)
+		elif drag.index == _camera_touch_id:
+			_camera_yaw -= drag.relative.x * TOUCH_DRAG_SENSITIVITY
+			_camera_pitch = clampf(_camera_pitch - drag.relative.y * TOUCH_DRAG_SENSITIVITY, -0.78, 0.25)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		var key_event := event as InputEventKey
+		if key_event.keycode == KEY_R:
+			toggle_mount()
+		elif key_event.keycode == KEY_J:
+			perform_akkilic_attack()
+		elif key_event.keycode == KEY_K:
+			fire_islikli_ok()
+		elif key_event.keycode == KEY_L:
+			activate_yada_storm()
+
+
+func _physics_process(delta: float) -> void:
+	_update_timers(delta)
+	_update_blocking(delta)
+	_update_movement(delta)
+	_update_camera(delta)
+
+
+func _update_timers(delta: float) -> void:
+	if _attack_cooldown_timer > 0.0:
+		_attack_cooldown_timer = maxf(0.0, _attack_cooldown_timer - delta)
+	if _arrow_cooldown_timer > 0.0:
+		_arrow_cooldown_timer = maxf(0.0, _arrow_cooldown_timer - delta)
+	if _yada_cooldown_timer > 0.0:
+		_yada_cooldown_timer = maxf(0.0, _yada_cooldown_timer - delta)
+	if _combo_reset_timer > 0.0:
+		_combo_reset_timer = maxf(0.0, _combo_reset_timer - delta)
+		if _combo_reset_timer == 0.0:
+			_combo_step = 0
+
+
+func _update_blocking(delta: float) -> void:
+	var key_blocking: bool = Input.is_key_pressed(KEY_SHIFT)
+	if key_blocking != is_blocking and stamina > 0.0:
+		set_blocking(key_blocking)
+	if is_blocking:
+		stamina = maxf(0.0, stamina - STAMINA_COST_BLOCK_PER_SEC * delta)
+		if stamina <= 0.0:
+			set_blocking(false)
+	else:
+		stamina = minf(max_stamina, stamina + MAX_STAMINA_REGEN * delta)
+
+
+func _update_movement(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+
+	var input_vec: Vector2 = _move_touch_vector
+	if input_vec.length_squared() < 0.01:
+		var kx: float = 0.0
+		var ky: float = 0.0
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+			kx -= 1.0
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+			kx += 1.0
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			ky -= 1.0
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			ky += 1.0
+		input_vec = Vector2(kx, ky).limit_length(1.0)
+
+	var basis_yaw := Basis(Vector3.UP, _camera_yaw)
+	var move_dir: Vector3 = (basis_yaw * Vector3(input_vec.x, 0.0, input_vec.y)).normalized()
+	var current_speed: float = MOUNTED_SPEED if is_mounted else FOOT_SPEED
+	var turn_speed: float = MOUNTED_TURN_SPEED if is_mounted else FOOT_TURN_SPEED
+
+	if is_blocking:
+		current_speed *= 0.55
+
+	if move_dir.length_squared() > 0.01:
+		velocity.x = move_dir.x * current_speed
+		velocity.z = move_dir.z * current_speed
+		var target_yaw: float = atan2(-move_dir.x, -move_dir.z)
+		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, target_yaw, minf(1.0, turn_speed * delta))
+		_tulpar_root.rotation.y = _visual_root.rotation.y
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, current_speed * 6.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, current_speed * 6.0 * delta)
+
+	move_and_slide()
+
+
+func _update_camera(_delta: float) -> void:
+	if _camera_pivot == null or _camera == null:
+		return
+	_camera_pivot.rotation = Vector3(_camera_pitch, _camera_yaw, 0.0)
+	_camera.position = Vector3(0.0, 0.0, camera_distance + (2.5 if is_mounted else 0.0))
+
+
+func toggle_mount() -> void:
+	is_mounted = not is_mounted
+	_tulpar_root.visible = is_mounted
+	_visual_root.position.y = 0.85 if is_mounted else 0.0
+	mount_state_changed.emit(is_mounted)
+
+
+func set_blocking(active: bool) -> void:
+	if is_blocking == active:
+		return
+	is_blocking = active
+	_shield_mesh.position = Vector3(0.0, 1.18, -0.62) if active else Vector3(-0.52, 1.12, -0.25)
+	block_state_changed.emit(is_blocking)
+
+
+func perform_akkilic_attack() -> bool:
+	if _attack_cooldown_timer > 0.0 or stamina < STAMINA_COST_ATTACK:
+		return false
+	stamina = maxf(0.0, stamina - STAMINA_COST_ATTACK)
+	_attack_cooldown_timer = AKKILIC_COOLDOWN
+	_combo_step = (_combo_step % AKKILIC_COMBO_MAX) + 1
+	_combo_reset_timer = AKKILIC_COMBO_RESET_TIME
+
+	var base_dmg: int = 24
+	if _game_data != null and _game_data.has_method("get_akkilic_total_damage"):
+		base_dmg = int(_game_data.call("get_akkilic_total_damage"))
+	var combo_bonus: int = (_combo_step - 1) * 6
+	var total_damage: int = base_dmg + combo_bonus
+
+	_sword_mesh.rotation_degrees = Vector3(-55.0 + float(_combo_step) * 14.0, 18.0, -25.0)
+	_apply_melee_damage(total_damage)
+	akkilic_attack_performed.emit(_combo_step, total_damage)
+	stats_changed.emit(health, max_health, stamina, max_stamina, kut)
+	return true
+
+
+func _apply_melee_damage(damage: int) -> void:
+	var enemies: Array[Node] = get_tree().get_nodes_in_group("enemies")
+	var forward: Vector3 = -_visual_root.global_transform.basis.z
+	for enemy_node: Node in enemies:
+		if not (enemy_node is Node3D):
+			continue
+		var enemy := enemy_node as Node3D
+		var offset: Vector3 = enemy.global_position - global_position
+		var dist: float = offset.length()
+		if dist > AKKILIC_RANGE:
+			continue
+		var dir: Vector3 = offset.normalized()
+		if forward.dot(dir) >= -0.25 and enemy.has_method("take_damage"):
+			enemy.call("take_damage", damage, dir * 6.5)
+
+
+func fire_islikli_ok() -> bool:
+	if _arrow_cooldown_timer > 0.0 or stamina < STAMINA_COST_ARROW:
+		return false
+	if _game_data != null and _game_data.has_method("fire_islikli_ok"):
+		var fired: bool = bool(_game_data.call("fire_islikli_ok", 1))
+		if not fired:
+			return false
+
+	stamina = maxf(0.0, stamina - STAMINA_COST_ARROW)
+	_arrow_cooldown_timer = ISLIKLI_OK_COOLDOWN
+
+	var target: Node3D = _find_nearest_enemy(ISLIKLI_OK_RANGE)
+	var origin: Vector3 = global_position + Vector3(0.0, 1.5, 0.0)
+	var direction: Vector3 = -_visual_root.global_transform.basis.z
+	if target != null:
+		direction = (target.global_position - global_position).normalized()
+		if target.has_method("take_damage"):
+			target.call("take_damage", 20, direction * 4.0)
+		alp_rally_requested.emit(target, target.global_position)
+	else:
+		alp_rally_requested.emit(null, origin + direction * 12.0)
+
+	islikli_ok_fired.emit(target, origin, direction)
+	stats_changed.emit(health, max_health, stamina, max_stamina, kut)
+	return true
+
+
+func activate_yada_storm() -> bool:
+	if _yada_cooldown_timer > 0.0:
+		return false
+	if _game_data != null and _game_data.has_method("use_yada_stone"):
+		var ok: bool = bool(_game_data.call("use_yada_stone", "firtina"))
+		if not ok:
+			return false
+
+	_yada_cooldown_timer = YADA_STORM_COOLDOWN
+	var enemies: Array[Node] = get_tree().get_nodes_in_group("enemies")
+	for enemy_node: Node in enemies:
+		if not (enemy_node is Node3D):
+			continue
+		var enemy := enemy_node as Node3D
+		var offset: Vector3 = enemy.global_position - global_position
+		if offset.length() <= YADA_STORM_RADIUS and enemy.has_method("take_damage"):
+			enemy.call("take_damage", YADA_STORM_BASE_DAMAGE, offset.normalized() * 10.0)
+
+	_sync_kut_from_game_data()
+	yada_storm_activated.emit(global_position, YADA_STORM_RADIUS, YADA_STORM_BASE_DAMAGE)
+	stats_changed.emit(health, max_health, stamina, max_stamina, kut)
+	return true
+
+
+func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
+	var final_damage: float = amount * (BLOCK_DAMAGE_MULTIPLIER if is_blocking else 1.0)
+	health = maxf(0.0, health - final_damage)
+	velocity += knockback
+	stats_changed.emit(health, max_health, stamina, max_stamina, kut)
+	if health <= 0.0:
+		player_defeated.emit()
+
+
+func _find_nearest_enemy(max_distance: float) -> Node3D:
+	var nearest: Node3D = null
+	var nearest_dist: float = max_distance
+	for enemy_node: Node in get_tree().get_nodes_in_group("enemies"):
+		if not (enemy_node is Node3D):
+			continue
+		var enemy := enemy_node as Node3D
+		var dist: float = global_position.distance_to(enemy.global_position)
+		if dist < nearest_dist:
+			nearest_dist = dist
+			nearest = enemy
+	return nearest

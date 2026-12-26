@@ -491,6 +491,15 @@ func _build_collision_and_visuals() -> void:
 	boss.material_override = bronze_mat
 	_shield_mesh.add_child(boss)
 
+	# GLB_HERO_ACTIVE: Disaridan indirilen gercek 3D karakter modeli
+	var glb_hero: Node3D = _try_load_glb("res://assets/models/mete_han.glb", 1.90)
+	if glb_hero != null:
+		for ch: Node in _visual_root.get_children():
+			if ch is MeshInstance3D:
+				(ch as MeshInstance3D).visible = false
+		glb_hero.position = Vector3(0.0, 0.0, 0.0)
+		glb_hero.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+		_visual_root.add_child(glb_hero)
 	_apply_anime_toon(_visual_root)
 
 	# Tulpar (at) modeli

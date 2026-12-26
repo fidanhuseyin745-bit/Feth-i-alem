@@ -651,6 +651,7 @@ func _update_camera(_delta: float) -> void:
 		if cam_pos.y < min_y:
 			cam_pos.y = min_y
 			_camera.global_position = cam_pos
+	_camera.look_at(global_position + Vector3(0.0, 1.35, 0.0), Vector3.UP)
 
 
 func add_camera_shake(amount: float) -> void:

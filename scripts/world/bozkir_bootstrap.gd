@@ -895,6 +895,10 @@ func apply_graphics_preset(preset_index: int) -> void:
 		tree_dist = 240.0
 		shadows = true
 
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		vp.scaling_3d_scale = 0.65 if _current_preset == 0 else (0.78 if _current_preset == 1 else 0.95)
+
 	for g: MultiMeshInstance3D in _grass_chunks:
 		if is_instance_valid(g):
 			g.visibility_range_end = grass_dist

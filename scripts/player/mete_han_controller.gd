@@ -411,13 +411,13 @@ func _build_collision_and_visuals() -> void:
 		Vector3(0.28, 0.35, 0.75)
 	]
 	for leg_pos: Vector3 in leg_offsets:
-		var leg_mesh := CylinderMesh.new()
-		leg_mesh.top_radius = 0.10
-		leg_mesh.bottom_radius = 0.07
-		leg_mesh.height = 0.72
-		leg_mesh.radial_segments = 6
+		var horse_leg_mesh := CylinderMesh.new()
+		horse_leg_mesh.top_radius = 0.10
+		horse_leg_mesh.bottom_radius = 0.07
+		horse_leg_mesh.height = 0.72
+		horse_leg_mesh.radial_segments = 6
 		var leg := MeshInstance3D.new()
-		leg.mesh = leg_mesh
+		leg.mesh = horse_leg_mesh
 		leg.position = leg_pos
 		leg.material_override = horse_mat
 		_tulpar_root.add_child(leg)

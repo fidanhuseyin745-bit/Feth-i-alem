@@ -636,6 +636,12 @@ func _update_movement(delta: float) -> void:
 		_dust_particles.emitting = is_moving and is_on_floor()
 
 	move_and_slide()
+	var _worlds: Array[Node] = get_tree().get_nodes_in_group("world_bootstrap")
+	if not _worlds.is_empty() and _worlds[0].has_method("get_terrain_height"):
+		var _ty: float = float(_worlds[0].call("get_terrain_height", global_position.x, global_position.z))
+		if global_position.y < _ty:
+			global_position.y = _ty
+			velocity.y = 0.0
 
 
 func _update_camera(_delta: float) -> void:

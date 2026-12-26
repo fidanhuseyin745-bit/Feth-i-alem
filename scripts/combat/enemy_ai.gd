@@ -169,11 +169,7 @@ func _build_collision_and_visuals() -> void:
 	_visual_root.scale = Vector3.ONE * scale_factor
 	add_child(_visual_root)
 
-	if enemy_type == EnemyType.BOZKIR_HAYDUDU:
-		var glb_enemy: Node3D = _try_load_enemy_glb("res://assets/models/enemy.glb", 1.85)
-		if glb_enemy != null:
-			_visual_root.add_child(glb_enemy)
-			return
+	# enemy.glb blok modeli yerine asagidaki prosedurel anime toon dusman kullanilir
 
 	_body_material = _make_material(_base_albedo, 0.90, 0.06)
 	var armor_mat := _make_material(Color(0.22, 0.21, 0.24), 0.55, 0.58)

@@ -412,10 +412,10 @@ func _build_collision_and_visuals() -> void:
 	]
 	for leg_pos: Vector3 in leg_offsets:
 		var horse_leg_mesh := CylinderMesh.new()
-		horse_leg_mesh.top_radius = 0.10
-		horse_leg_mesh.bottom_radius = 0.07
-		horse_leg_mesh.height = 0.72
-		horse_leg_mesh.radial_segments = 6
+		horse_horse_leg_mesh.top_radius = 0.10
+		horse_horse_leg_mesh.bottom_radius = 0.07
+		horse_horse_leg_mesh.height = 0.72
+		horse_horse_leg_mesh.radial_segments = 6
 		var leg := MeshInstance3D.new()
 		leg.mesh = horse_leg_mesh
 		leg.position = leg_pos

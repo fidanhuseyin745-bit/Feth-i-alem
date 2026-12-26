@@ -388,9 +388,9 @@ func _build_environment_and_sun() -> void:
 	_env.tonemap_exposure = 1.0
 	_env.fog_enabled = true
 	_env.fog_light_color = Color(0.68, 0.58, 0.46)
-	_env.fog_depth_begin = 110.0
-	_env.fog_depth_end = 340.0
-	_env.fog_density = 0.0038
+	_env.fog_depth_begin = 140.0
+	_env.fog_depth_end = 420.0
+	_env.fog_density = 0.0028
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -496,17 +496,45 @@ func _build_distant_mountains() -> void:
 	_world_root.add_child(root)
 
 
+func _normalize_glb_to_height(root: Node3D, target_height: float) -> void:
+	var combined := AABB()
+	var has_any: bool = false
+	var stack: Array[Array] = [[root, Transform3D.IDENTITY]]
+	while not stack.is_empty():
+		var pair: Array = stack.pop_back()
+		var node: Node = pair[0]
+		var xform: Transform3D = pair[1]
+		if node is Node3D and node != root:
+			xform = xform * (node as Node3D).transform
+		if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+			var mi := node as MeshInstance3D
+			var local_aabb: AABB = xform * mi.get_aabb()
+			if not has_any:
+				combined = local_aabb
+				has_any = true
+			else:
+				combined = combined.merge(local_aabb)
+		for child: Node in node.get_children():
+			stack.append([child, xform])
+	if has_any and combined.size.y > 0.001:
+		var s: float = target_height / combined.size.y
+		root.scale = Vector3.ONE * s
+		root.position.y = -combined.position.y * s
+
+
 func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col: Color, is_main: bool = false) -> Node3D:
 	var root := Node3D.new()
 	root.position = Vector3(pos.x, get_terrain_height(pos.x, pos.z), pos.z)
-	root.scale = Vector3.ONE * scale_f
 
 	if is_main:
 		var custom_glb: Node3D = _try_load_optional_glb("res://assets/models/otag.glb")
 		if custom_glb != null:
 			_disable_shadows_recursive(custom_glb)
+			_normalize_glb_to_height(custom_glb, 4.8)
 			root.add_child(custom_glb)
 			return root
+
+	root.scale = Vector3.ONE * scale_f
 
 	var wall_mat := _get_mat("felt_wall", Color(0.88, 0.84, 0.78), Color(0, 0, 0), 0.0, "res://assets/textures/felt_color.jpg")
 	var band_mat := _get_mat("dark_oak", Color(0.82, 0.76, 0.70), Color(0, 0, 0), 0.0, "res://assets/textures/wood_color.jpg")
@@ -708,7 +736,7 @@ func _build_chunked_multimeshes() -> void:
 			g_inst.multimesh = g_mm
 			g_inst.material_override = grass_mat
 			g_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			g_inst.visibility_range_end = 45.0
+			g_inst.visibility_range_end = 65.0
 			_world_root.add_child(g_inst)
 			_grass_chunks.append(g_inst)
 
@@ -726,7 +754,7 @@ func _build_chunked_multimeshes() -> void:
 				t_inst.multimesh = t_mm
 				t_inst.material_override = tree_mat
 				t_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				t_inst.visibility_range_end = 190.0
+				t_inst.visibility_range_end = 200.0
 				_world_root.add_child(t_inst)
 				_tree_chunks.append(t_inst)
 

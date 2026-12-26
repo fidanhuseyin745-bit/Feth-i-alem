@@ -1297,7 +1297,7 @@ func _build_procedural_rocks(parent: Node3D) -> void:
 		st.add_vertex(base_verts[6]); st.add_vertex(b); st.add_vertex(a)
 	st.generate_normals()
 	var rock_mesh: ArrayMesh = st.commit()
-	var rock_mat := _get_mat("proc_rock", Color(0.46, 0.42, 0.37))
+	var rock_mat := _get_mat("proc_rock_clean", Color(0.48, 0.43, 0.36))
 	var xforms: Array[Transform3D] = []
 	for j: int in range(28):
 		var ang: float = rng.randf_range(0.0, TAU)
@@ -1359,7 +1359,7 @@ func _build_emissive_and_particles(parent: Node3D) -> void:
 	# Partikul 1: Kamp atesi kivilcimlari
 	var sparks := CPUParticles3D.new()
 	sparks.position = Vector3(0.0, 0.75, 9.5)
-	sparks.amount = 24
+	sparks.amount = 16
 	sparks.lifetime = 1.6
 	sparks.direction = Vector3(0.15, 1.0, 0.05)
 	sparks.spread = 28.0
@@ -1380,7 +1380,7 @@ func _build_emissive_and_particles(parent: Node3D) -> void:
 	# Partikul 2: Havada ucusan bozkir toz/altin zerrecikleri
 	var dust := CPUParticles3D.new()
 	dust.position = Vector3(0.0, 3.2, 10.0)
-	dust.amount = 26
+	dust.amount = 14
 	dust.lifetime = 4.2
 	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	dust.emission_box_extents = Vector3(22.0, 3.0, 22.0)
@@ -1396,7 +1396,7 @@ func _build_emissive_and_particles(parent: Node3D) -> void:
 	dm.rings = 2
 	var dmat := StandardMaterial3D.new()
 	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	dmat.albedo_color = Color(1.0, 0.88, 0.64, 0.24)
+	dmat.albedo_color = Color(1.0, 0.88, 0.64, 0.20)
 	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	dm.material = dmat
 	dust.mesh = dm
@@ -1428,11 +1428,11 @@ func _apply_full_graphics_suite(parent: Node3D) -> void:
 			env.glow_hdr_threshold = 0.95
 			env.adjustment_enabled = true
 			env.adjustment_brightness = 0.96
-			env.adjustment_contrast = 1.04
+			env.adjustment_contrast = 1.05
 			env.adjustment_saturation = 0.96
 
 	_build_procedural_rocks(parent)
-	_build_volumetric_rays(parent)
+	# _build_volumetric_rays(parent) # temiz gokyuzu ve FPS icin kapali
 	_build_emissive_and_particles(parent)
 
 
@@ -1481,6 +1481,12 @@ func _build_han_otagi() -> void:
 		var guard: Node = guard_res.new()
 		guard.name = "PerformanceGuard"
 		add_child(guard)
+
+	var su_res := load("res://scripts/world/style_unifier.gd")
+	if su_res != null:
+		var su: Node = su_res.new()
+		su.name = "StyleUnifier"
+		add_child(su)
 
 	_world_root.add_child(han)
 
@@ -1577,7 +1583,7 @@ func _build_banner(parent: Node3D, ground_pos: Vector3, side: float) -> void:
 	banner.position = ground_pos
 	parent.add_child(banner)
 
-	var wood_mat := _get_mat("dark_oak", Color(0.52, 0.36, 0.24), Color(0, 0, 0), 0.0, "res://assets/textures/wood_color.jpg")
+	var wood_mat := _get_mat("dark_oak_clean", Color(0.36, 0.24, 0.15))
 	var cloth_mat := _get_mat("banner_crimson", Color(0.55, 0.12, 0.10))
 	var gold_mat := _get_mat("alem_gold", Color(0.95, 0.72, 0.24), Color(0.90, 0.62, 0.16), 0.35)
 	var turquoise_mat := _get_mat("banner_turquoise", Color(0.16, 0.55, 0.58))

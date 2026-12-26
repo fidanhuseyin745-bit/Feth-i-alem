@@ -1,16 +1,16 @@
 extends Node
 class_name PerformanceGuard
 
-## Hafif ve cakismayan optimizasyon katmani (Godot 4 mobil dostu)
-## Düğumleri yalnizca 1 kez onbellege alir ve golgeyi her ayarda kapali tutar.
+## Hafif ve cakismayan mobil GLES3 FPS koruyucu.
+## Dugumleri yalnizca 1 kez onbellege alir, golgeleri acmaz, dinamik ot/agaclara dokunmaz.
 
 @export var enabled: bool = true
-@export var target_fps: float = 32.0
-@export var check_interval: float = 2.5
+@export var target_fps: float = 34.0
+@export var check_interval: float = 2.2
 
 var _timer: float = 0.0
 var _initialized: bool = false
-var _quality_level: int = 1 # 2=Yuksek, 1=Orta, 0=Hizli
+var _quality_level: int = 1 # 2=Yuksek, 1=Dengeli, 0=Hizli
 var _sun: DirectionalLight3D = null
 var _cached_mms: Array[MultiMeshInstance3D] = []
 var _base_ranges: Array[float] = []
@@ -21,18 +21,28 @@ func _ready() -> void:
 
 func _cache_nodes() -> void:
 	_initialized = true
-	var root := get_tree().root
-	var suns := root.find_children("*", "DirectionalLight3D", true, false)
+	var root: Node = get_tree().root
+	var suns: Array[Node] = root.find_children("*", "DirectionalLight3D", true, false)
 	if not suns.is_empty():
 		_sun = suns[0] as DirectionalLight3D
+
 	_cached_mms.clear()
 	_base_ranges.clear()
-	var mms := root.find_children("*", "MultiMeshInstance3D", true, false)
-	for node in mms:
+	var mms: Array[Node] = root.find_children("*", "MultiMeshInstance3D", true, false)
+	for node: Node in mms:
 		var mm := node as MultiMeshInstance3D
-		if mm != null and mm.visibility_range_end > 0.0:
+		if mm == null:
+			continue
+		var p: Node = mm.get_parent()
+		if p != null and (p.name == "DynamicGrassStreamer" or p.name == "DynamicTreeStreamer"):
+			continue
+		if mm.visibility_range_end > 0.0:
 			_cached_mms.append(mm)
 			_base_ranges.append(mm.visibility_range_end)
+
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		vp.msaa_3d = Viewport.MSAA_DISABLED
 	_apply_tier(_quality_level)
 
 func _process(delta: float) -> void:
@@ -40,7 +50,7 @@ func _process(delta: float) -> void:
 		return
 	_timer += delta
 	if not _initialized:
-		if _timer >= 1.5:
+		if _timer >= 1.2:
 			_timer = 0.0
 			_cache_nodes()
 		return
@@ -53,7 +63,7 @@ func _process(delta: float) -> void:
 	if fps <= 0.0:
 		return
 
-	if fps < target_fps - 6.0 and _quality_level > 0:
+	if fps < target_fps - 5.0 and _quality_level > 0:
 		_quality_level -= 1
 		_apply_tier(_quality_level)
 	elif fps > target_fps + 12.0 and _quality_level < 2:
@@ -64,17 +74,17 @@ func _apply_tier(tier: int) -> void:
 	var vp: Viewport = get_viewport()
 	if vp != null:
 		if tier == 2:
-			vp.scaling_3d_scale = 0.85
+			vp.scaling_3d_scale = 0.82
 		elif tier == 1:
-			vp.scaling_3d_scale = 0.72
+			vp.scaling_3d_scale = 0.70
 		else:
-			vp.scaling_3d_scale = 0.60
+			vp.scaling_3d_scale = 0.58
 
 	if is_instance_valid(_sun):
 		_sun.shadow_enabled = false
 
-	var mult: float = 1.0 if tier == 2 else (0.80 if tier == 1 else 0.62)
-	for i in range(_cached_mms.size()):
-		var mm := _cached_mms[i]
+	var mult: float = 1.0 if tier == 2 else (0.78 if tier == 1 else 0.58)
+	for i: int in range(_cached_mms.size()):
+		var mm: MultiMeshInstance3D = _cached_mms[i]
 		if is_instance_valid(mm):
 			mm.visibility_range_end = _base_ranges[i] * mult

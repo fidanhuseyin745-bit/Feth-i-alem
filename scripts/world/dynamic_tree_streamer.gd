@@ -1,8 +1,8 @@
 extends Node3D
 class_name DynamicTreeStreamer
 
-## Temiz stilize bozkir cam agaclarini gorus acisi ve cevresinde tutar.
-## Gurultulu normal/zemin dokusu olmadan = 2 draw call, uyumlu renk, yuksek FPS.
+## Temiz stilize 3 katmanli bozkir cam agaclari (2 draw call, gurultusuz mat renkler).
+## Han Otagi meydanini, yollari ve nehri bos birakir. custom_aabb ile kaybolmaz.
 
 @export var tree_count: int = 64
 @export var view_radius: float = 95.0
@@ -31,7 +31,6 @@ func _ready() -> void:
 	wood_mat.albedo_color = Color(0.36, 0.24, 0.15)
 	wood_mat.roughness = 0.94
 
-	# 3 dolgun katmanli stilize bozkir cam taci
 	var t1 := CylinderMesh.new()
 	t1.top_radius = 0.60
 	t1.bottom_radius = 2.65
@@ -75,23 +74,25 @@ func _ready() -> void:
 	_leaf_mm.mesh = leaf_mesh
 	_leaf_mm.instance_count = tree_count
 
+	var big_aabb := AABB(Vector3(-600.0, -100.0, -600.0), Vector3(1200.0, 200.0, 1200.0))
+
 	var t_inst := MultiMeshInstance3D.new()
 	t_inst.multimesh = _trunk_mm
 	t_inst.material_override = wood_mat
 	t_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	t_inst.visibility_range_end = view_radius + 18.0
+	t_inst.custom_aabb = big_aabb
 	add_child(t_inst)
 
 	var l_inst := MultiMeshInstance3D.new()
 	l_inst.multimesh = _leaf_mm
 	l_inst.material_override = leaf_mat
 	l_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	l_inst.visibility_range_end = view_radius + 18.0
+	l_inst.custom_aabb = big_aabb
 	add_child(l_inst)
 
 	_positions.resize(tree_count)
-	for i in range(tree_count):
-		_positions[i] = Vector3(99999, 0, 99999)
+	for i: int in range(tree_count):
+		_positions[i] = Vector3(99999.0, 0.0, 99999.0)
 
 func _process(_delta: float) -> void:
 	var cam: Camera3D = get_viewport().get_camera_3d()
@@ -110,7 +111,7 @@ func _process(_delta: float) -> void:
 	fwd = fwd.normalized()
 
 	var max_dist_sq: float = (view_radius + 10.0) * (view_radius + 10.0)
-	for i in range(tree_count):
+	for i: int in range(tree_count):
 		var p: Vector3 = _positions[i]
 		var dx: float = p.x - cam_pos.x
 		var dz: float = p.z - cam_pos.z
@@ -124,31 +125,35 @@ func _place_tree_in_view(idx: int, origin: Vector3, fwd: Vector3) -> void:
 	var base_angle: float = atan2(fwd.z, fwd.x)
 	var tx: float = origin.x
 	var tz: float = origin.z
-	for _try in range(8):
+	for _try: int in range(8):
 		var ang: float = base_angle + _rng.randf_range(-1.35, 1.35)
 		var rad: float = _rng.randf_range(min_radius, view_radius)
 		tx = origin.x + cos(ang) * rad
 		tz = origin.z + sin(ang) * rad
 		if world != null:
-			if world.has_method("get_road_distance") and world.call("get_road_distance", tx, tz) < 6.0:
-				continue
-			if world.has_method("is_river_zone") and world.call("is_river_zone", tx, tz):
-				continue
-		if Vector2(tx, tz - 2.0).length() < 26.5:
+			if world.has_method("get_road_distance"):
+				var rd: float = float(world.call("get_road_distance", tx, tz))
+				if rd < 6.0:
+					continue
+			if world.has_method("is_river_zone"):
+				var in_river: bool = bool(world.call("is_river_zone", tx, tz))
+				if in_river:
+					continue
+		if Vector2(tx, tz - 2.0).length() < 27.0:
 			continue
 		break
 
 	var ty: float = 0.0
 	if world != null and world.has_method("get_terrain_height"):
-		ty = world.call("get_terrain_height", tx, tz)
+		ty = float(world.call("get_terrain_height", tx, tz))
 
 	var sc: float = _rng.randf_range(0.85, 1.55)
 	var yaw: float = _rng.randf_range(0.0, TAU)
 	var b := Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc, sc))
 
 	_positions[idx] = Vector3(tx, ty, tz)
-	_trunk_mm.set_instance_transform(idx, Transform3D(b, Vector3(tx, ty + 2.1 * sc, tz)))
-	_leaf_mm.set_instance_transform(idx, Transform3D(b, Vector3(tx, ty + 3.05 * sc, tz)))
+	_trunk_mm.set_instance_transform(idx, Transform3D(b, Vector3(tx, ty + 2.0 * sc, tz)))
+	_leaf_mm.set_instance_transform(idx, Transform3D(b, Vector3(tx, ty + 2.85 * sc, tz)))
 	_leaf_mm.set_instance_color(idx, Color(
 		_rng.randf_range(0.82, 1.12),
 		_rng.randf_range(0.86, 1.12),

@@ -491,6 +491,8 @@ func _build_collision_and_visuals() -> void:
 	boss.material_override = bronze_mat
 	_shield_mesh.add_child(boss)
 
+	_apply_anime_toon(_visual_root)
+
 	# Tulpar (at) modeli
 	_tulpar_root = Node3D.new()
 	_tulpar_root.name = "Tulpar"
@@ -622,6 +624,49 @@ func _build_vfx() -> void:
 	_storm_particles.material_override = _make_material(Color(0.78, 0.92, 1.0), 0.2, 0.0, Color(0.42, 0.78, 1.0), 3.2)
 	add_child(_storm_particles)
 
+
+
+func _apply_anime_toon(root: Node3D) -> void:
+	var outline_mat := StandardMaterial3D.new()
+	outline_mat.albedo_color = Color(0.08, 0.06, 0.08)
+	outline_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	outline_mat.cull_mode = BaseMaterial3D.CULL_FRONT
+	outline_mat.grow = true
+	outline_mat.grow_amount = 0.014
+
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D:
+			var mi := cur as MeshInstance3D
+			var mat := mi.material_override as StandardMaterial3D
+			if mat != null:
+				mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+				mat.specular_mode = BaseMaterial3D.SPECULAR_TOON
+				mat.rim_enabled = true
+				mat.rim = 0.55
+				mat.rim_tint = 0.35
+				mat.next_pass = outline_mat
+				# Yuzun ve zirhin golgede kararmamasini sagla
+				if mat.albedo_color.r > 0.65 and mat.albedo_color.g > 0.45 and mat.albedo_color.b > 0.30:
+					mat.albedo_color = Color(0.98, 0.84, 0.72)
+					mat.emission_enabled = true
+					mat.emission = Color(0.98, 0.82, 0.68)
+					mat.emission_energy_multiplier = 0.22
+				elif mat.albedo_color.r > 0.38 and mat.albedo_color.g < 0.22:
+					# Kizil kaftan/pelerin daha canli anime kirmizisi
+					mat.albedo_color = Color(0.82, 0.18, 0.20)
+					mat.emission_enabled = true
+					mat.emission = Color(0.75, 0.14, 0.16)
+					mat.emission_energy_multiplier = 0.16
+				elif mat.albedo_color.r < 0.35 and mat.albedo_color.b < 0.38:
+					# Koyu zirhi lacivert-celik anime tonuna ac
+					mat.albedo_color = Color(0.28, 0.34, 0.46)
+					mat.emission_enabled = true
+					mat.emission = Color(0.24, 0.32, 0.48)
+					mat.emission_energy_multiplier = 0.12
+		for ch: Node in cur.get_children():
+			stack.append(ch)
 
 func _build_camera_rig() -> void:
 	var existing_cam: Node = get_node_or_null("PlayerCamera")

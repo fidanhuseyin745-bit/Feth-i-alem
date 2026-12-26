@@ -325,6 +325,32 @@ func _build_collision_and_visuals() -> void:
 	mace_head.position = Vector3(0.0, 0.56, 0.0)
 	mace_head.material_override = armor_mat
 	club.add_child(mace_head)
+	_apply_anime_toon(_visual_root)
+
+
+func _apply_anime_toon(root: Node3D) -> void:
+	var outline_mat := StandardMaterial3D.new()
+	outline_mat.albedo_color = Color(0.08, 0.05, 0.07)
+	outline_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	outline_mat.cull_mode = BaseMaterial3D.CULL_FRONT
+	outline_mat.grow = true
+	outline_mat.grow_amount = 0.016
+
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D:
+			var mi := cur as MeshInstance3D
+			var mat := mi.material_override as StandardMaterial3D
+			if mat != null:
+				mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+				mat.specular_mode = BaseMaterial3D.SPECULAR_TOON
+				mat.rim_enabled = true
+				mat.rim = 0.50
+				mat.rim_tint = 0.30
+				mat.next_pass = outline_mat
+		for ch: Node in cur.get_children():
+			stack.append(ch)
 
 func _physics_process(delta: float) -> void:
 	if _is_dead:

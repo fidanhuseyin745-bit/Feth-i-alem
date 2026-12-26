@@ -549,15 +549,18 @@ func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col:
 	root.position = Vector3(pos.x, get_terrain_height(pos.x, pos.z), pos.z)
 	root.scale = Vector3.ONE * scale_f
 
-	var wall_mat := _get_mat("felt_wall", Color(0.88, 0.84, 0.78), Color(0, 0, 0), 0.0, "res://assets/textures/felt_color.jpg")
-	var band_mat := _get_mat("dark_oak", Color(0.82, 0.76, 0.70), Color(0, 0, 0), 0.0, "res://assets/textures/wood_color.jpg")
+	var wall_mat := _get_mat("felt_wall", Color(0.90, 0.86, 0.78), Color(0, 0, 0), 0.0, "res://assets/textures/felt_color.jpg")
+	var wood_mat := _get_mat("dark_oak", Color(0.52, 0.36, 0.24), Color(0, 0, 0), 0.0, "res://assets/textures/wood_color.jpg")
+	var trim_red_mat := _get_mat("yurt_trim_red", Color(0.68, 0.14, 0.12))
+	var trim_gold_mat := _get_mat("yurt_trim_gold", Color(0.84, 0.66, 0.24))
 	var roof_mat := _get_mat(roof_color_key, roof_col)
 
+	# Ana keçe duvar
 	var wall_m := CylinderMesh.new()
 	wall_m.top_radius = 3.6
 	wall_m.bottom_radius = 3.9
 	wall_m.height = 2.3
-	wall_m.radial_segments = 12
+	wall_m.radial_segments = 16
 	var wall := MeshInstance3D.new()
 	wall.mesh = wall_m
 	wall.position = Vector3(0.0, 1.15, 0.0)
@@ -565,23 +568,51 @@ func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col:
 	wall.material_override = wall_mat
 	root.add_child(wall)
 
-	var band_m := CylinderMesh.new()
-	band_m.top_radius = 3.72
-	band_m.bottom_radius = 3.72
-	band_m.height = 0.25
-	band_m.radial_segments = 12
-	var band := MeshInstance3D.new()
-	band.mesh = band_m
-	band.position = Vector3(0.0, 1.9, 0.0)
-	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	band.material_override = band_mat
-	root.add_child(band)
+	# Kızıl-altın işlemeli orta kuşak
+	var red_band_m := CylinderMesh.new()
+	red_band_m.top_radius = 3.74
+	red_band_m.bottom_radius = 3.78
+	red_band_m.height = 0.42
+	red_band_m.radial_segments = 16
+	var red_band := MeshInstance3D.new()
+	red_band.mesh = red_band_m
+	red_band.position = Vector3(0.0, 1.55, 0.0)
+	red_band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	red_band.material_override = trim_red_mat if _is_main else wood_mat
+	root.add_child(red_band)
 
+	for gy_off: float in [1.33, 1.77]:
+		var gold_m := CylinderMesh.new()
+		gold_m.top_radius = 3.77
+		gold_m.bottom_radius = 3.77
+		gold_m.height = 0.06
+		gold_m.radial_segments = 16
+		var gold_b := MeshInstance3D.new()
+		gold_b.mesh = gold_m
+		gold_b.position = Vector3(0.0, gy_off, 0.0)
+		gold_b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gold_b.material_override = trim_gold_mat
+		root.add_child(gold_b)
+
+	# Üst ahşap kemer
+	var top_band_m := CylinderMesh.new()
+	top_band_m.top_radius = 3.68
+	top_band_m.bottom_radius = 3.68
+	top_band_m.height = 0.18
+	top_band_m.radial_segments = 16
+	var top_band := MeshInstance3D.new()
+	top_band.mesh = top_band_m
+	top_band.position = Vector3(0.0, 2.24, 0.0)
+	top_band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	top_band.material_override = wood_mat
+	root.add_child(top_band)
+
+	# Koni keçe çatı
 	var roof_m := CylinderMesh.new()
-	roof_m.top_radius = 0.72
-	roof_m.bottom_radius = 4.25
-	roof_m.height = 1.9
-	roof_m.radial_segments = 12
+	roof_m.top_radius = 0.88
+	roof_m.bottom_radius = 4.18
+	roof_m.height = 1.95
+	roof_m.radial_segments = 16
 	var roof := MeshInstance3D.new()
 	roof.mesh = roof_m
 	roof.position = Vector3(0.0, 3.25, 0.0)
@@ -589,17 +620,109 @@ func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col:
 	roof.material_override = roof_mat
 	root.add_child(roof)
 
+	# Tepe tündük halkası (ahşap taç)
+	var tunduk_m := CylinderMesh.new()
+	tunduk_m.top_radius = 0.96
+	tunduk_m.bottom_radius = 1.02
+	tunduk_m.height = 0.28
+	tunduk_m.radial_segments = 12
+	var tunduk := MeshInstance3D.new()
+	tunduk.mesh = tunduk_m
+	tunduk.position = Vector3(0.0, 4.26, 0.0)
+	tunduk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tunduk.material_override = wood_mat
+	root.add_child(tunduk)
+
+	var tunduk_in_m := CylinderMesh.new()
+	tunduk_in_m.top_radius = 0.72
+	tunduk_in_m.bottom_radius = 0.72
+	tunduk_in_m.height = 0.30
+	tunduk_in_m.radial_segments = 10
+	var tunduk_in := MeshInstance3D.new()
+	tunduk_in.mesh = tunduk_in_m
+	tunduk_in.position = Vector3(0.0, 4.28, 0.0)
+	tunduk_in.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tunduk_in.material_override = trim_gold_mat if _is_main else wood_mat
+	root.add_child(tunduk_in)
+
+	# Ana otağ için ahşap çatı kirişleri + duvar direkleri
+	if _is_main:
+		for rib_i: int in range(8):
+			var ang: float = (TAU / 8.0) * float(rib_i)
+			var rib_m := BoxMesh.new()
+			rib_m.size = Vector3(0.10, 0.10, 3.85)
+			var rib := MeshInstance3D.new()
+			rib.mesh = rib_m
+			rib.position = Vector3(sin(ang) * 2.48, 3.25, cos(ang) * 2.48)
+			rib.rotation = Vector3(0.54, ang, 0.0)
+			rib.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			rib.material_override = wood_mat
+			root.add_child(rib)
+
+			var post_m := BoxMesh.new()
+			post_m.size = Vector3(0.18, 2.32, 0.18)
+			var post := MeshInstance3D.new()
+			post.mesh = post_m
+			post.position = Vector3(sin(ang) * 3.82, 1.16, cos(ang) * 3.82)
+			post.rotation.y = ang
+			post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			post.material_override = wood_mat
+			root.add_child(post)
+
+	# Oymalı ahşap kapı + söve + üst rulo keçe + altın kapı halkaları
 	var door_m := BoxMesh.new()
-	door_m.size = Vector3(1.15, 1.75, 0.4)
+	door_m.size = Vector3(1.22, 1.78, 0.34)
 	var door := MeshInstance3D.new()
 	door.mesh = door_m
-	door.position = Vector3(0.0, 0.88, 3.8)
+	door.position = Vector3(0.0, 0.89, 3.80)
 	door.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	door.material_override = band_mat
+	door.material_override = wood_mat
 	root.add_child(door)
 
-	return root
+	for side: float in [-0.68, 0.68]:
+		var jamb_m := BoxMesh.new()
+		jamb_m.size = Vector3(0.20, 2.04, 0.44)
+		var jamb := MeshInstance3D.new()
+		jamb.mesh = jamb_m
+		jamb.position = Vector3(side, 1.02, 3.84)
+		jamb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		jamb.material_override = wood_mat
+		root.add_child(jamb)
 
+	var lintel_m := BoxMesh.new()
+	lintel_m.size = Vector3(1.66, 0.24, 0.48)
+	var lintel := MeshInstance3D.new()
+	lintel.mesh = lintel_m
+	lintel.position = Vector3(0.0, 1.98, 3.86)
+	lintel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lintel.material_override = wood_mat
+	root.add_child(lintel)
+
+	var roll_m := CylinderMesh.new()
+	roll_m.top_radius = 0.16
+	roll_m.bottom_radius = 0.16
+	roll_m.height = 1.48
+	roll_m.radial_segments = 10
+	var roll := MeshInstance3D.new()
+	roll.mesh = roll_m
+	roll.position = Vector3(0.0, 2.16, 3.92)
+	roll.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	roll.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	roll.material_override = wall_mat
+	root.add_child(roll)
+
+	for ring_x: float in [-0.22, 0.22]:
+		var ring_m := SphereMesh.new()
+		ring_m.radius = 0.07
+		ring_m.height = 0.14
+		var ring := MeshInstance3D.new()
+		ring.mesh = ring_m
+		ring.position = Vector3(ring_x, 0.92, 4.00)
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.material_override = trim_gold_mat
+		root.add_child(ring)
+
+	return root
 
 func _build_all_obas_and_landmarks() -> void:
 	# 1. Han Otağı (Merkez)

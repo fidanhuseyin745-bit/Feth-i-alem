@@ -320,6 +320,11 @@ func _process(delta: float) -> void:
 		_fps_timer = 0.0
 		if _fps_label != null:
 			_fps_label.text = "FPS: %d" % Engine.get_frames_per_second()
+		if _status_label != null and _player is Node3D:
+			var pp: Vector3 = (_player as Node3D).global_position
+			var cam: Camera3D = get_viewport().get_camera_3d()
+			var cname: String = cam.name if cam != null else "YOK"
+			_status_label.text = "P:(%.0f,%.0f,%.0f) C:%d %s" % [pp.x, pp.y, pp.z, _player.get_child_count(), cname]
 
 	if _region_timer > 0.0:
 		_region_timer = maxf(0.0, _region_timer - delta)

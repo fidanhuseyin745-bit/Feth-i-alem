@@ -1,5 +1,8 @@
 extends CharacterBody3D
 
+const CharacterVisual = preload("res://scripts/common/character_visual.gd")
+var visual: CharacterVisual = null
+
 ## ÖTÜKEN: Kök Börü — Düşman Yapay Zekâsı
 ## Mesafe bazlı uyku / performans optimizasyonlu Bozkır Haydutu ve Tepegöz mini-boss.
 ## Harici .glb/.png/.wav kullanmadan çok parçalı low-poly şekiller,
@@ -322,6 +325,10 @@ func _build_collision_and_visuals() -> void:
 	mace_head.material_override = armor_mat
 	club.add_child(mace_head)
 	_apply_anime_toon(_visual_root)
+	visual = CharacterVisual.new()
+	add_child(visual)
+	visual.setup("res://assets/models/enemy.glb", 1.85, _visual_root)
+
 
 
 func _apply_anime_toon(root: Node3D) -> void:

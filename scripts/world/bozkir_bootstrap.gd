@@ -1298,6 +1298,63 @@ func _build_south_river_and_crossings() -> void:
 	_world_root.add_child(river)
 
 
+func _make_river_flow_material() -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode blend_mix, cull_disabled, diffuse_lambert, specular_schlick_ggx;
+
+vec2 hash22(vec2 p) {
+	p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
+	return fract(sin(p) * 43758.5453);
+}
+
+float wnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash22(i).x;
+	float b = hash22(i + vec2(1.0, 0.0)).x;
+	float c = hash22(i + vec2(0.0, 1.0)).x;
+	float d = hash22(i + vec2(1.0, 1.0)).x;
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+varying vec3 wp;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	// Flow map vektoru (nehir akinti yonu + kivrım)
+	vec2 flow = normalize(vec2(1.0, sin(wp.x * 0.08) * 0.45)) * 0.42;
+	float phase0 = fract(TIME * 0.25);
+	float phase1 = fract(TIME * 0.25 + 0.5);
+	float blend = abs(phase0 * 2.0 - 1.0);
+
+	vec2 uv0 = wp.xz * 0.22 - flow * phase0;
+	vec2 uv1 = wp.xz * 0.22 - flow * phase1;
+
+	float n0 = wnoise(uv0 * 2.4) * 0.6 + wnoise(uv0 * 5.3) * 0.4;
+	float n1 = wnoise(uv1 * 2.4) * 0.6 + wnoise(uv1 * 5.3) * 0.4;
+	float foam = smoothstep(0.66, 0.88, mix(n0, n1, blend));
+
+	vec3 deep = vec3(0.08, 0.24, 0.30);
+	vec3 shallow = vec3(0.16, 0.42, 0.48);
+	vec3 col = mix(deep, shallow, mix(n0, n1, blend));
+	col = mix(col, vec3(0.82, 0.88, 0.90), foam * 0.45);
+
+	ALBEDO = col;
+	ROUGHNESS = mix(0.12, 0.45, foam);
+	SPECULAR = 0.75;
+	ALPHA = 0.82;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	return mat
+
+
 func _make_foliage_shader_material() -> ShaderMaterial:
 	var shader := Shader.new()
 	shader.code = """
@@ -1310,9 +1367,12 @@ void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	inst_pos = wp;
 	float sway_mask = clamp(VERTEX.y + 0.3, 0.0, 1.0);
-	float wind = sin(TIME * 2.1 + wp.x * 0.35 + wp.z * 0.25) * 0.14;
-	VERTEX.x += wind * sway_mask;
-	VERTEX.z += wind * 0.45 * sway_mask;
+	vec2 flow_uv = wp.xz * 0.032 - vec2(TIME * 0.18, TIME * 0.08);
+	float fx = sin(flow_uv.x * 6.2831 + cos(flow_uv.y * 4.1) * 1.4);
+	float fz = cos(flow_uv.y * 5.7 + sin(flow_uv.x * 3.8) * 1.2);
+	vec2 flow_dir = normalize(vec2(0.85, 0.35) + vec2(fx, fz) * 0.55);
+	float gust = 0.55 + 0.45 * sin(TIME * 1.7 + wp.x * 0.14 + wp.z * 0.09);
+	VERTEX.xz += flow_dir * (0.22 * gust * sway_mask);
 }
 
 void fragment() {

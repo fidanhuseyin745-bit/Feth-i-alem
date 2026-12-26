@@ -287,6 +287,9 @@ func _get_mat(key: String, albedo: Color, emission: Color = Color(0, 0, 0), emis
 		var tex: Resource = load(tex_path)
 		if tex is Texture2D:
 			mat.albedo_texture = tex as Texture2D
+		mat.roughness = 0.86
+		mat.metallic = 0.04
+		mat.metallic_specular = 0.45
 		var n_path: String = tex_path.replace("_color.", "_normal.").get_basename() + ".png"
 		if ResourceLoader.exists(n_path):
 			var ntex: Resource = load(n_path)
@@ -374,6 +377,9 @@ vec2 pom_uv(vec2 base_uv, vec2 wp_xz, vec3 view_dir_ts, float scale) {
 }
 
 void vertex() {
+	vec3 _wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float disp = (sin(_wp.x * 0.12) * cos(_wp.z * 0.11) + sin((_wp.x + _wp.z) * 0.06) * 0.6) * 0.18;
+	VERTEX.y += (sin(_wp.x * 0.35 + _wp.z * 0.25) * 0.06 + disp * 0.35);
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
@@ -1083,6 +1089,168 @@ func _build_fractal_trees(parent: Node3D) -> void:
 		l_inst.visibility_range_end = 110.0
 
 
+func _make_emissive_mat(color: Color, energy: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = energy
+	m.roughness = 0.35
+	return m
+
+
+func _build_procedural_rocks(parent: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 909
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var base_verts: Array[Vector3] = [
+		Vector3(0, 1.15, 0),
+		Vector3(1.0, 0.15, 0.3), Vector3(0.25, 0.1, 1.05),
+		Vector3(-0.95, 0.2, 0.35), Vector3(-0.3, 0.08, -1.0), Vector3(0.8, 0.18, -0.7),
+		Vector3(0, -0.65, 0)
+	]
+	var ring: Array[int] = [1, 2, 3, 4, 5]
+	for i: int in range(ring.size()):
+		var a: Vector3 = base_verts[ring[i]]
+		var b: Vector3 = base_verts[ring[(i + 1) % ring.size()]]
+		st.add_vertex(base_verts[0]); st.add_vertex(a); st.add_vertex(b)
+		st.add_vertex(base_verts[6]); st.add_vertex(b); st.add_vertex(a)
+	st.generate_normals()
+	var rock_mesh: ArrayMesh = st.commit()
+	var rock_mat := _get_mat("proc_rock", Color(0.46, 0.42, 0.37))
+	var xforms: Array[Transform3D] = []
+	for j: int in range(28):
+		var ang: float = rng.randf_range(0.0, TAU)
+		var rad: float = rng.randf_range(18.0, 76.0)
+		var rx: float = cos(ang) * rad
+		var rz: float = sin(ang) * rad
+		if get_road_distance(rx, rz) < 5.2:
+			continue
+		var ry: float = get_terrain_height(rx, rz)
+		var sc: float = rng.randf_range(0.7, 2.1)
+		var b := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc * 1.25, sc * 0.72, sc))
+		xforms.append(Transform3D(b, Vector3(rx, ry + 0.12 * sc, rz)))
+	if not xforms.is_empty():
+		var r_inst: MultiMeshInstance3D = _add_multimesh(parent, rock_mesh, rock_mat, xforms)
+		r_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		r_inst.visibility_range_end = 110.0
+
+
+func _build_volumetric_rays(parent: Node3D) -> void:
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.65
+	cone.bottom_radius = 4.2
+	cone.height = 18.0
+	cone.radial_segments = 10
+	var ray_mat := StandardMaterial3D.new()
+	ray_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ray_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ray_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	ray_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ray_mat.albedo_color = Color(1.0, 0.78, 0.42, 0.055)
+	for pos_data in [
+		[Vector3(0.0, 9.0, 9.5), Vector3(18.0, 0.0, -24.0)],
+		[Vector3(-12.0, 10.5, 4.0), Vector3(18.0, 0.0, -24.0)],
+		[Vector3(14.0, 10.0, -6.0), Vector3(18.0, 0.0, -24.0)]
+	]:
+		var ray := MeshInstance3D.new()
+		ray.mesh = cone
+		ray.material_override = ray_mat
+		ray.position = pos_data[0]
+		ray.rotation_degrees = pos_data[1]
+		ray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(ray)
+
+
+func _build_emissive_and_particles(parent: Node3D) -> void:
+	# Emissive koz + fenerler
+	var ember_mesh := SphereMesh.new()
+	ember_mesh.radius = 0.22
+	ember_mesh.height = 0.32
+	var ember_mat := _make_emissive_mat(Color(1.0, 0.46, 0.12), 2.6)
+	for ep in [Vector3(0.0, 0.38, 9.5), Vector3(-2.6, 2.35, 6.2), Vector3(2.6, 2.35, 6.2)]:
+		var e := MeshInstance3D.new()
+		e.mesh = ember_mesh
+		e.material_override = ember_mat
+		e.position = ep
+		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(e)
+
+	# Partikul 1: Kamp atesi kivilcimlari
+	var sparks := CPUParticles3D.new()
+	sparks.position = Vector3(0.0, 0.75, 9.5)
+	sparks.amount = 24
+	sparks.lifetime = 1.6
+	sparks.direction = Vector3(0.15, 1.0, 0.05)
+	sparks.spread = 28.0
+	sparks.gravity = Vector3(0.0, 0.6, 0.0)
+	sparks.initial_velocity_min = 1.4
+	sparks.initial_velocity_max = 3.2
+	sparks.scale_amount_min = 0.05
+	sparks.scale_amount_max = 0.11
+	var sm := BoxMesh.new()
+	sm.size = Vector3(0.12, 0.12, 0.12)
+	sm.material = _make_emissive_mat(Color(1.0, 0.62, 0.18), 3.0)
+	sparks.mesh = sm
+	parent.add_child(sparks)
+
+	# Partikul 2: Havada ucusan bozkir toz/altin zerrecikleri
+	var dust := CPUParticles3D.new()
+	dust.position = Vector3(0.0, 3.2, 10.0)
+	dust.amount = 28
+	dust.lifetime = 4.2
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(22.0, 3.0, 22.0)
+	dust.direction = Vector3(1.0, 0.15, 0.35)
+	dust.spread = 25.0
+	dust.gravity = Vector3(0.0, 0.05, 0.0)
+	dust.initial_velocity_min = 0.4
+	dust.initial_velocity_max = 1.1
+	var dm := BoxMesh.new()
+	dm.size = Vector3(0.08, 0.08, 0.08)
+	var dmat := StandardMaterial3D.new()
+	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dmat.albedo_color = Color(1.0, 0.90, 0.68, 0.55)
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.material = dmat
+	dust.mesh = dm
+	parent.add_child(dust)
+
+
+func _apply_full_graphics_suite(parent: Node3D) -> void:
+	# Shadow Mapping (mobil FPS dostu)
+	var sun := get_node_or_null("Sun") as DirectionalLight3D
+	if sun == null:
+		var found := get_tree().root.find_children("*", "DirectionalLight3D", true, false)
+		if not found.is_empty():
+			sun = found[0] as DirectionalLight3D
+	if sun != null:
+		sun.shadow_enabled = true
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sun.directional_shadow_max_distance = 55.0
+		sun.shadow_blur = 0.8
+
+	# Bloom (Glow) + Color Grading
+	var envs := get_tree().root.find_children("*", "WorldEnvironment", true, false)
+	if not envs.is_empty():
+		var we := envs[0] as WorldEnvironment
+		if we != null and we.environment != null:
+			var env := we.environment
+			env.glow_enabled = true
+			env.glow_intensity = 0.42
+			env.glow_bloom = 0.14
+			env.glow_hdr_threshold = 1.15
+			env.adjustment_enabled = true
+			env.adjustment_brightness = 1.04
+			env.adjustment_contrast = 1.12
+			env.adjustment_saturation = 1.16
+
+	_build_procedural_rocks(parent)
+	_build_volumetric_rays(parent)
+	_build_emissive_and_particles(parent)
+
+
 func _build_han_otagi() -> void:
 	var han := Node3D.new()
 	han.name = "HanOtagi"
@@ -1104,6 +1272,7 @@ func _build_han_otagi() -> void:
 	_populate_han_survival_props(han)
 	_build_camp_foliage_ring(han)
 	_build_fractal_trees(han)
+	_apply_full_graphics_suite(han)
 	_world_root.add_child(han)
 
 
@@ -1419,7 +1588,8 @@ void fragment() {
 	vec3 col = mix(deep, shallow, mix(n0, n1, blend));
 	col = mix(col, vec3(0.82, 0.88, 0.90), foam * 0.45);
 
-	ALBEDO = col;
+	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	ALBEDO = mix(col, vec3(0.72, 0.80, 0.86), fresnel * 0.55);
 	ROUGHNESS = mix(0.12, 0.45, foam);
 	SPECULAR = 0.75;
 	ALPHA = 0.82;

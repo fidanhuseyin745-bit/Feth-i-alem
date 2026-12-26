@@ -88,8 +88,17 @@ jobs:
 
       - name: APK export et
         run: |
-          set -o pipefail
-          godot --headless --verbose --export-debug "Android" OtukenKokBoru.apk 2>&1 | tee export.log
+          set +e
+          godot --headless --verbose --export-debug "Android" OtukenKokBoru.apk > export.log 2>&1
+          EXIT_CODE=$?
+          tail -n 80 export.log
+          if [ $EXIT_CODE -ne 0 ]; then
+            echo "### Export Hatası" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -E "ERROR:|WARNING:|Cannot|Missing|failed" export.log | tail -n 30 >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit $EXIT_CODE
+          fi
           ls -lh OtukenKokBoru.apk
 
       - name: APK artifact yükle

@@ -262,7 +262,7 @@ func _init_noise() -> void:
 	_terrain_noise.fractal_octaves = 3
 
 
-func _get_mat(key: String, albedo: Color, emission: Color = Color(0, 0, 0), emission_energy: float = 0.0) -> StandardMaterial3D:
+func _get_mat(key: String, albedo: Color, emission: Color = Color(0, 0, 0), emission_energy: float = 0.0, tex_path: String = "") -> StandardMaterial3D:
 	if _material_cache.has(key):
 		return _material_cache[key] as StandardMaterial3D
 	var mat := StandardMaterial3D.new()
@@ -270,6 +270,10 @@ func _get_mat(key: String, albedo: Color, emission: Color = Color(0, 0, 0), emis
 	mat.roughness = 0.96
 	mat.metallic = 0.0
 	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	if not tex_path.is_empty() and ResourceLoader.exists(tex_path):
+		var tex: Resource = load(tex_path)
+		if tex is Texture2D:
+			mat.albedo_texture = tex as Texture2D
 	if emission_energy > 0.0:
 		mat.emission_enabled = true
 		mat.emission = emission
@@ -284,6 +288,10 @@ func _make_terrain_shader_material() -> ShaderMaterial:
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 
+uniform sampler2D grass_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D dirt_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D rock_tex : source_color, filter_linear_mipmap, repeat_enable;
+
 varying vec3 world_pos;
 varying vec3 world_normal;
 
@@ -293,19 +301,27 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 base_col = COLOR.rgb;
-	float micro = sin(world_pos.x * 0.45) * cos(world_pos.z * 0.45) * 0.035;
+	vec2 uv = world_pos.xz * 0.09;
+	vec3 g = texture(grass_tex, uv).rgb;
+	vec3 d = texture(dirt_tex, uv * 1.1).rgb;
+	vec3 r = texture(rock_tex, uv * 0.65).rgb;
+	vec3 base_col = mix(g, COLOR.rgb, 0.45);
 	float slope = clamp(1.0 - world_normal.y, 0.0, 1.0);
-	vec3 rock_col = vec3(0.29, 0.28, 0.27);
-	vec3 col = mix(base_col + vec3(micro), rock_col, smoothstep(0.22, 0.55, slope));
-	float ao = smoothstep(-3.0, 1.8, world_pos.y);
-	col *= mix(0.76, 1.0, ao);
+	vec3 col = mix(base_col, r, smoothstep(0.20, 0.52, slope));
+	float low_mask = 1.0 - smoothstep(-2.0, 1.4, world_pos.y);
+	col = mix(col, d, low_mask * 0.35);
 	ALBEDO = clamp(col, vec3(0.0), vec3(1.0));
 	ROUGHNESS = 1.0;
 }
 """
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
+	if ResourceLoader.exists("res://assets/textures/grass_color.jpg"):
+		mat.set_shader_parameter("grass_tex", load("res://assets/textures/grass_color.jpg"))
+	if ResourceLoader.exists("res://assets/textures/dirt_color.jpg"):
+		mat.set_shader_parameter("dirt_tex", load("res://assets/textures/dirt_color.jpg"))
+	if ResourceLoader.exists("res://assets/textures/rock_color.jpg"):
+		mat.set_shader_parameter("rock_tex", load("res://assets/textures/rock_color.jpg"))
 	return mat
 
 
@@ -444,7 +460,7 @@ func _build_terrain() -> void:
 func _build_distant_mountains() -> void:
 	var root := Node3D.new()
 	root.name = "UzakDaglar"
-	var rock_mat := _get_mat("mtn_rock", Color(0.29, 0.29, 0.28))
+	var rock_mat := _get_mat("mtn_rock", Color(0.85, 0.85, 0.85), Color(0, 0, 0), 0.0, "res://assets/textures/rock_color.jpg")
 	var snow_mat := _get_mat("mtn_snow", Color(0.76, 0.76, 0.78))
 
 	for i: int in range(MOUNTAIN_COUNT):
@@ -492,8 +508,8 @@ func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col:
 			root.add_child(custom_glb)
 			return root
 
-	var wall_mat := _get_mat("felt_wall", Color(0.72, 0.66, 0.56))
-	var band_mat := _get_mat("dark_oak", Color(0.21, 0.15, 0.11))
+	var wall_mat := _get_mat("felt_wall", Color(0.88, 0.84, 0.78), Color(0, 0, 0), 0.0, "res://assets/textures/felt_color.jpg")
+	var band_mat := _get_mat("dark_oak", Color(0.82, 0.76, 0.70), Color(0, 0, 0), 0.0, "res://assets/textures/wood_color.jpg")
 	var roof_mat := _get_mat(roof_color_key, roof_col)
 
 	var wall_m := CylinderMesh.new()
@@ -596,7 +612,7 @@ func _build_all_obas_and_landmarks() -> void:
 	trunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	trunk.material_override = _get_mat("dark_oak", Color(0.21, 0.15, 0.11))
 	ulu.add_child(trunk)
-	var stone_mat := _get_mat("slate_stone", Color(0.30, 0.30, 0.29))
+	var stone_mat := _get_mat("slate_stone", Color(0.88, 0.88, 0.86), Color(0, 0, 0), 0.0, "res://assets/textures/rock_color.jpg")
 	for i: int in range(8):
 		var a: float = (TAU / 8.0) * float(i)
 		var bm := BoxMesh.new()
@@ -613,7 +629,7 @@ func _build_all_obas_and_landmarks() -> void:
 	var kanyon := Node3D.new()
 	kanyon.name = "KizilKanyon"
 	var base := Vector3(-188, get_terrain_height(-188, -12), -12)
-	var red_mat := _get_mat("canyon_red", Color(0.42, 0.27, 0.21))
+	var red_mat := _get_mat("canyon_red", Color(0.92, 0.68, 0.58), Color(0, 0, 0), 0.0, "res://assets/textures/rock_color.jpg")
 	for s: float in [-1.0, 1.0]:
 		var pm := BoxMesh.new()
 		pm.size = Vector3(5.0, 12.0, 6.0)

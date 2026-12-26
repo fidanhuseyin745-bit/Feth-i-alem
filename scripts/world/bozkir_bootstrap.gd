@@ -325,6 +325,31 @@ uniform sampler2D rock_tex : source_color, filter_linear_mipmap, repeat_enable;
 varying vec3 world_pos;
 varying vec3 world_normal;
 
+float hash21(vec2 p) {
+	p = fract(p * vec2(123.34, 456.21));
+	p += dot(p, p + 45.32);
+	return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	float a = hash21(i);
+	float b = hash21(i + vec2(1.0, 0.0));
+	float c = hash21(i + vec2(0.0, 1.0));
+	float d = hash21(i + vec2(1.0, 1.0));
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm(vec2 p) {
+	float v = 0.0;
+	v += vnoise(p) * 0.5;
+	v += vnoise(p * 2.13) * 0.28;
+	v += vnoise(p * 4.27) * 0.22;
+	return v;
+}
+
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -338,6 +363,11 @@ void fragment() {
 	vec3 base_col = mix(g, COLOR.rgb, 0.45);
 	float slope = clamp(1.0 - world_normal.y, 0.0, 1.0);
 	vec3 col = mix(base_col, r, smoothstep(0.20, 0.52, slope));
+	float macro_n = fbm(world_pos.xz * 0.045);
+	float micro_n = vnoise(world_pos.xz * 0.55);
+	col *= mix(0.84, 1.16, macro_n);
+	col = mix(col, d * 0.92, smoothstep(0.58, 0.85, macro_n) * (1.0 - slope) * 0.42);
+	col += (micro_n - 0.5) * 0.06;
 	float low_mask = 1.0 - smoothstep(-2.0, 1.4, world_pos.y);
 	col = mix(col, d, low_mask * 0.35);
 	float h_c = dot(col, vec3(0.299, 0.587, 0.114));

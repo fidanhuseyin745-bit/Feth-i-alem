@@ -287,7 +287,7 @@ func _get_mat(key: String, albedo: Color, emission: Color = Color(0, 0, 0), emis
 		var tex: Resource = load(tex_path)
 		if tex is Texture2D:
 			mat.albedo_texture = tex as Texture2D
-		var n_path: String = tex_path.replace("_color.", "_normal.")
+		var n_path: String = tex_path.replace("_color.", "_normal.").get_basename() + ".png"
 		if ResourceLoader.exists(n_path):
 			var ntex: Resource = load(n_path)
 			if ntex is Texture2D:

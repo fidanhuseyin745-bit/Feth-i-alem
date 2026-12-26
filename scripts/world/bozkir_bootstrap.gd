@@ -358,7 +358,7 @@ float terrain_height_sample(vec2 p) {
 }
 
 vec2 pom_uv(vec2 base_uv, vec2 wp_xz, vec3 view_dir_ts, float scale) {
-	const float num_layers = 3.0;
+	const float num_layers = 12.0;
 	float layer_depth = 1.0 / num_layers;
 	float cur_depth = 0.0;
 	vec2 P = view_dir_ts.xy / max(view_dir_ts.z, 0.25) * scale;
@@ -366,7 +366,7 @@ vec2 pom_uv(vec2 base_uv, vec2 wp_xz, vec3 view_dir_ts, float scale) {
 	vec2 cur_uv = base_uv;
 	vec2 cur_wp = wp_xz;
 	float cur_h = 1.0 - terrain_height_sample(cur_wp);
-	for (int i = 0; i < 3; i++) {
+	for (int i = 0; i < 12; i++) {
 		if (cur_depth >= cur_h) break;
 		cur_uv -= delta_uv;
 		cur_wp -= delta_uv * 16.0;
@@ -400,7 +400,7 @@ void fragment() {
 	float low_mask = 1.0 - smoothstep(-2.0, 1.4, world_pos.y);
 	col = mix(col, d, low_mask * 0.35);
 	float cam_dist = length(CAMERA_POSITION_WORLD - world_pos);
-	float pom_fade = 1.0 - smoothstep(8.0, 24.0, cam_dist);
+	float pom_fade = 1.0 - smoothstep(18.0, 75.0, cam_dist);
 	if (pom_fade > 0.01) {
 		vec3 v_world = normalize(CAMERA_POSITION_WORLD - world_pos);
 		vec3 v_ts = normalize(vec3(v_world.x, v_world.z, max(abs(v_world.y), 0.18)));
@@ -942,7 +942,7 @@ func _build_camp_foliage_ring(parent: Node3D) -> void:
 	g_mesh.size = Vector3(0.55, 1.05, 0.25)
 	var g_mat: Material = _make_foliage_shader_material()
 	var g_xforms: Array[Transform3D] = []
-	for i: int in range(180):
+	for i: int in range(450):
 		var ang: float = rng.randf_range(0.0, TAU)
 		var rad: float = rng.randf_range(20.5, 72.0)
 		var gx: float = cos(ang) * rad
@@ -955,7 +955,7 @@ func _build_camp_foliage_ring(parent: Node3D) -> void:
 		g_xforms.append(Transform3D(b, Vector3(gx, gy + 0.38 * sc, gz)))
 	if not g_xforms.is_empty():
 		var inst: MultiMeshInstance3D = _add_multimesh(parent, g_mesh, g_mat, g_xforms)
-		inst.visibility_range_end = 58.0
+		inst.visibility_range_end = 160.0
 		_grass_chunks.append(inst)
 
 	var s_mesh := SphereMesh.new()
@@ -990,7 +990,7 @@ func _build_camp_foliage_ring(parent: Node3D) -> void:
 	tuft_mm.mesh = tuft_mesh
 	var tuft_xforms: Array[Transform3D] = []
 	var tuft_colors: Array[Color] = []
-	for k: int in range(180):
+	for k: int in range(520):
 		var tang: float = rng.randf_range(0.0, TAU)
 		var trad: float = rng.randf_range(19.5, 78.0)
 		var tx: float = cos(tang) * trad
@@ -1010,7 +1010,7 @@ func _build_camp_foliage_ring(parent: Node3D) -> void:
 	tuft_inst.multimesh = tuft_mm
 	tuft_inst.material_override = g_mat
 	tuft_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	tuft_inst.visibility_range_end = 52.0
+	tuft_inst.visibility_range_end = 140.0
 	parent.add_child(tuft_inst)
 	_grass_chunks.append(tuft_inst)
 
@@ -1180,7 +1180,7 @@ func _build_emissive_and_particles(parent: Node3D) -> void:
 	# Partikul 1: Kamp atesi kivilcimlari
 	var sparks := CPUParticles3D.new()
 	sparks.position = Vector3(0.0, 0.75, 9.5)
-	sparks.amount = 24
+	sparks.amount = 85
 	sparks.lifetime = 1.6
 	sparks.direction = Vector3(0.15, 1.0, 0.05)
 	sparks.spread = 28.0
@@ -1198,7 +1198,7 @@ func _build_emissive_and_particles(parent: Node3D) -> void:
 	# Partikul 2: Havada ucusan bozkir toz/altin zerrecikleri
 	var dust := CPUParticles3D.new()
 	dust.position = Vector3(0.0, 3.2, 10.0)
-	dust.amount = 28
+	dust.amount = 90
 	dust.lifetime = 4.2
 	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	dust.emission_box_extents = Vector3(22.0, 3.0, 22.0)
@@ -1227,9 +1227,9 @@ func _apply_full_graphics_suite(parent: Node3D) -> void:
 			sun = found[0] as DirectionalLight3D
 	if sun != null:
 		sun.shadow_enabled = true
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun.directional_shadow_max_distance = 55.0
-		sun.shadow_blur = 0.8
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun.directional_shadow_max_distance = 140.0
+		sun.shadow_blur = 1.6
 
 	# Bloom (Glow) + Color Grading
 	var envs := get_tree().root.find_children("*", "WorldEnvironment", true, false)
@@ -1238,9 +1238,9 @@ func _apply_full_graphics_suite(parent: Node3D) -> void:
 		if we != null and we.environment != null:
 			var env := we.environment
 			env.glow_enabled = true
-			env.glow_intensity = 0.42
-			env.glow_bloom = 0.14
-			env.glow_hdr_threshold = 1.15
+			env.glow_intensity = 0.78
+			env.glow_bloom = 0.28
+			env.glow_hdr_threshold = 0.95
 			env.adjustment_enabled = true
 			env.adjustment_brightness = 1.04
 			env.adjustment_contrast = 1.12
@@ -1273,6 +1273,12 @@ func _build_han_otagi() -> void:
 	_build_camp_foliage_ring(han)
 	_build_fractal_trees(han)
 	_apply_full_graphics_suite(han)
+	var guard_res := load("res://scripts/world/performance_guard.gd")
+	if guard_res != null:
+		var guard: Node = guard_res.new()
+		guard.name = "PerformanceGuard"
+		add_child(guard)
+
 	_world_root.add_child(han)
 
 
@@ -1344,7 +1350,7 @@ func _build_fire_sparks(parent: Node3D, fire_base: Vector3) -> void:
 	_campfire_sparks.name = "AtesKivilcimlari"
 	_campfire_sparks.position = fire_base + Vector3(0.0, 0.7, 0.0)
 	_campfire_sparks.mesh = spark_mesh
-	_campfire_sparks.amount = 24
+	_campfire_sparks.amount = 85
 	_campfire_sparks.lifetime = 1.9
 	_campfire_sparks.preprocess = 1.0
 	_campfire_sparks.randomness = 0.6
@@ -1685,7 +1691,7 @@ func _build_chunked_multimeshes() -> void:
 			var min_z: float = -HALF_WORLD + float(cz) * chunk_size
 
 			var g_xforms: Array[Transform3D] = []
-			for gi: int in range(95):
+			for gi: int in range(360):
 				var gx: float = rng.randf_range(min_x, min_x + chunk_size)
 				var gz: float = rng.randf_range(min_z, min_z + chunk_size)
 				if get_road_distance(gx, gz) < 5.5 or is_river_zone(gx, gz):
@@ -1704,7 +1710,7 @@ func _build_chunked_multimeshes() -> void:
 				_grass_chunks.append(g_inst)
 
 			var s_xforms: Array[Transform3D] = []
-			for si: int in range(14):
+			for si: int in range(48):
 				var sx: float = rng.randf_range(min_x, min_x + chunk_size)
 				var sz: float = rng.randf_range(min_z, min_z + chunk_size)
 				if get_road_distance(sx, sz) < 7.0 or is_river_zone(sx, sz) or Vector2(sx, sz).length() < 23.0:

@@ -205,124 +205,210 @@ func _build_collision_and_visuals() -> void:
 	leather_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	robe_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 
-	# 2 ayrı bacak + koyu çizme
+	# 2 ayri bacak + dizlik/cizme (animasyon referanslari korunur)
 	var leg_mesh := CylinderMesh.new()
-	leg_mesh.top_radius = 0.095; leg_mesh.bottom_radius = 0.075; leg_mesh.height = 0.78; leg_mesh.radial_segments = 8
-	_left_leg = MeshInstance3D.new()
-	_left_leg.mesh = leg_mesh
-	_left_leg.position = Vector3(-0.14, 0.39, 0.0)
-	_left_leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_left_leg.material_override = leather_mat
-	_visual_root.add_child(_left_leg)
+	leg_mesh.top_radius = 0.095; leg_mesh.bottom_radius = 0.072; leg_mesh.height = 0.78; leg_mesh.radial_segments = 8
+	var boot_mesh := CylinderMesh.new()
+	boot_mesh.top_radius = 0.088; boot_mesh.bottom_radius = 0.082; boot_mesh.height = 0.28; boot_mesh.radial_segments = 8
+	for li: int in range(2):
+		var side: float = -1.0 if li == 0 else 1.0
+		var leg := MeshInstance3D.new()
+		leg.mesh = leg_mesh
+		leg.position = Vector3(side * 0.145, 0.39, 0.0)
+		leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		leg.material_override = leather_mat
+		var boot := MeshInstance3D.new()
+		boot.mesh = boot_mesh
+		boot.position = Vector3(0.0, -0.25, 0.0)
+		boot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		boot.material_override = iron_mat
+		leg.add_child(boot)
+		_visual_root.add_child(leg)
+		if li == 0:
+			_left_leg = leg
+		else:
+			_right_leg = leg
 
-	_right_leg = MeshInstance3D.new()
-	_right_leg.mesh = leg_mesh
-	_right_leg.position = Vector3(0.14, 0.39, 0.0)
-	_right_leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_right_leg.material_override = leather_mat
-	_visual_root.add_child(_right_leg)
+	# Kaftan etegi (belden asagi inen savasci etegi)
+	var skirt_mesh := CylinderMesh.new()
+	skirt_mesh.top_radius = 0.22; skirt_mesh.bottom_radius = 0.31; skirt_mesh.height = 0.36; skirt_mesh.radial_segments = 10
+	var skirt := MeshInstance3D.new()
+	skirt.mesh = skirt_mesh
+	skirt.position = Vector3(0.0, 0.66, 0.0)
+	skirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	skirt.material_override = robe_mat
+	_visual_root.add_child(skirt)
 
-	# Gövde zırhı (dar bel, geniş omuz)
+	# Govde zirhi (dar bel, genis omuz) + on gogus plakasi
 	var torso_mesh := CylinderMesh.new()
-	torso_mesh.top_radius = 0.25; torso_mesh.bottom_radius = 0.19; torso_mesh.height = 0.62; torso_mesh.radial_segments = 8
+	torso_mesh.top_radius = 0.27; torso_mesh.bottom_radius = 0.19; torso_mesh.height = 0.64; torso_mesh.radial_segments = 10
 	var torso := MeshInstance3D.new()
 	torso.mesh = torso_mesh
-	torso.position = Vector3(0.0, 1.12, 0.0)
+	torso.position = Vector3(0.0, 1.13, 0.0)
 	torso.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	torso.material_override = armor_mat
 	_visual_root.add_child(torso)
 
-	# Bronz kemer
+	var chest_mesh := BoxMesh.new()
+	chest_mesh.size = Vector3(0.32, 0.34, 0.12)
+	var chest := MeshInstance3D.new()
+	chest.mesh = chest_mesh
+	chest.position = Vector3(0.0, 1.20, -0.18)
+	chest.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	chest.material_override = bronze_mat
+	_visual_root.add_child(chest)
+
+	# Bronz kemer + on toka
 	var belt_mesh := CylinderMesh.new()
-	belt_mesh.top_radius = 0.21; belt_mesh.bottom_radius = 0.21; belt_mesh.height = 0.10; belt_mesh.radial_segments = 8
+	belt_mesh.top_radius = 0.22; belt_mesh.bottom_radius = 0.22; belt_mesh.height = 0.11; belt_mesh.radial_segments = 10
 	var belt := MeshInstance3D.new()
 	belt.mesh = belt_mesh
-	belt.position = Vector3(0.0, 0.80, 0.0)
+	belt.position = Vector3(0.0, 0.82, 0.0)
 	belt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	belt.material_override = bronze_mat
+	belt.material_override = leather_mat
 	_visual_root.add_child(belt)
 
-	# 2 ayrı kol + omuzluk
+	var buckle_mesh := BoxMesh.new()
+	buckle_mesh.size = Vector3(0.14, 0.12, 0.06)
+	var buckle := MeshInstance3D.new()
+	buckle.mesh = buckle_mesh
+	buckle.position = Vector3(0.0, 0.82, -0.21)
+	buckle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	buckle.material_override = bronze_mat
+	_visual_root.add_child(buckle)
+
+	# 2 ayri kol + bilek zirhi + el + omuzluk
 	var arm_mesh := CylinderMesh.new()
-	arm_mesh.top_radius = 0.075; arm_mesh.bottom_radius = 0.06; arm_mesh.height = 0.56; arm_mesh.radial_segments = 8
-	_left_arm = MeshInstance3D.new()
-	_left_arm.mesh = arm_mesh
-	_left_arm.position = Vector3(-0.32, 1.14, 0.0)
-	_left_arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_left_arm.material_override = iron_mat
-	_visual_root.add_child(_left_arm)
+	arm_mesh.top_radius = 0.082; arm_mesh.bottom_radius = 0.062; arm_mesh.height = 0.56; arm_mesh.radial_segments = 8
+	var bracer_mesh := CylinderMesh.new()
+	bracer_mesh.top_radius = 0.072; bracer_mesh.bottom_radius = 0.064; bracer_mesh.height = 0.22; bracer_mesh.radial_segments = 8
+	var hand_mesh := SphereMesh.new()
+	hand_mesh.radius = 0.055; hand_mesh.height = 0.10; hand_mesh.radial_segments = 6; hand_mesh.rings = 3
+	for ai: int in range(2):
+		var side: float = -1.0 if ai == 0 else 1.0
+		var arm := MeshInstance3D.new()
+		arm.mesh = arm_mesh
+		arm.position = Vector3(side * 0.34, 1.13, 0.0)
+		arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		arm.material_override = armor_mat
+		var bracer := MeshInstance3D.new()
+		bracer.mesh = bracer_mesh
+		bracer.position = Vector3(0.0, -0.14, 0.0)
+		bracer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bracer.material_override = bronze_mat
+		arm.add_child(bracer)
+		var hand := MeshInstance3D.new()
+		hand.mesh = hand_mesh
+		hand.position = Vector3(0.0, -0.29, 0.0)
+		hand.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		hand.material_override = skin_mat
+		arm.add_child(hand)
+		_visual_root.add_child(arm)
+		if ai == 0:
+			_left_arm = arm
+		else:
+			_right_arm = arm
 
-	_right_arm = MeshInstance3D.new()
-	_right_arm.mesh = arm_mesh
-	_right_arm.position = Vector3(0.32, 1.14, 0.0)
-	_right_arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_right_arm.material_override = iron_mat
-	_visual_root.add_child(_right_arm)
-
-	for side: float in [-1.0, 1.0]:
 		var pauldron_mesh := SphereMesh.new()
-		pauldron_mesh.radius = 0.14; pauldron_mesh.height = 0.18; pauldron_mesh.radial_segments = 8; pauldron_mesh.rings = 4
+		pauldron_mesh.radius = 0.155; pauldron_mesh.height = 0.19; pauldron_mesh.radial_segments = 8; pauldron_mesh.rings = 4
 		var pauldron := MeshInstance3D.new()
 		pauldron.mesh = pauldron_mesh
-		pauldron.position = Vector3(side * 0.30, 1.40, 0.0)
+		pauldron.position = Vector3(side * 0.32, 1.40, 0.0)
 		pauldron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pauldron.material_override = iron_mat
 		_visual_root.add_child(pauldron)
 
-	# Koyu kızıl pelerin
+	# Koyu kizil pelerin + omuz kurku
+	var collar_mesh := CylinderMesh.new()
+	collar_mesh.top_radius = 0.25; collar_mesh.bottom_radius = 0.30; collar_mesh.height = 0.10; collar_mesh.radial_segments = 10
+	var collar := MeshInstance3D.new()
+	collar.mesh = collar_mesh
+	collar.position = Vector3(0.0, 1.44, 0.0)
+	collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	collar.material_override = fur_mat
+	_visual_root.add_child(collar)
+
 	var cape_mesh := BoxMesh.new()
-	cape_mesh.size = Vector3(0.56, 0.96, 0.05)
+	cape_mesh.size = Vector3(0.58, 1.00, 0.045)
 	_cape_mesh = MeshInstance3D.new()
 	_cape_mesh.name = "Pelerin"
 	_cape_mesh.mesh = cape_mesh
-	_cape_mesh.position = Vector3(0.0, 0.98, 0.24)
-	_cape_mesh.rotation_degrees = Vector3(10.0, 0.0, 0.0)
+	_cape_mesh.position = Vector3(0.0, 0.98, 0.25)
+	_cape_mesh.rotation_degrees = Vector3(11.0, 0.0, 0.0)
 	_cape_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_cape_mesh.material_override = robe_mat
 	_visual_root.add_child(_cape_mesh)
 
-	# Baş + kürklü börk + sorguçlu miğfer
+	# Bas + biyik + kurklu bork + sorguclu bronz migfer
 	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.17; head_mesh.height = 0.34; head_mesh.radial_segments = 8; head_mesh.rings = 5
+	head_mesh.radius = 0.175; head_mesh.height = 0.35; head_mesh.radial_segments = 10; head_mesh.rings = 5
 	var head := MeshInstance3D.new()
 	head.mesh = head_mesh
-	head.position = Vector3(0.0, 1.60, 0.0)
+	head.position = Vector3(0.0, 1.62, 0.0)
 	head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	head.material_override = skin_mat
 	_visual_root.add_child(head)
 
+	var beard_mesh := BoxMesh.new()
+	beard_mesh.size = Vector3(0.18, 0.06, 0.08)
+	var beard := MeshInstance3D.new()
+	beard.mesh = beard_mesh
+	beard.position = Vector3(0.0, 1.56, -0.15)
+	beard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beard.material_override = fur_mat
+	_visual_root.add_child(beard)
+
 	var brim_mesh := CylinderMesh.new()
-	brim_mesh.top_radius = 0.21; brim_mesh.bottom_radius = 0.22; brim_mesh.height = 0.10; brim_mesh.radial_segments = 8
+	brim_mesh.top_radius = 0.215; brim_mesh.bottom_radius = 0.228; brim_mesh.height = 0.11; brim_mesh.radial_segments = 10
 	var brim := MeshInstance3D.new()
 	brim.mesh = brim_mesh
-	brim.position = Vector3(0.0, 1.72, 0.0)
+	brim.position = Vector3(0.0, 1.74, 0.0)
 	brim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	brim.material_override = fur_mat
 	_visual_root.add_child(brim)
 
 	var helm_mesh := CylinderMesh.new()
-	helm_mesh.top_radius = 0.04; helm_mesh.bottom_radius = 0.17; helm_mesh.height = 0.22; helm_mesh.radial_segments = 8
+	helm_mesh.top_radius = 0.04; helm_mesh.bottom_radius = 0.18; helm_mesh.height = 0.24; helm_mesh.radial_segments = 10
 	var helm := MeshInstance3D.new()
 	helm.mesh = helm_mesh
-	helm.position = Vector3(0.0, 1.84, 0.0)
+	helm.position = Vector3(0.0, 1.87, 0.0)
 	helm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	helm.material_override = bronze_mat
 	_visual_root.add_child(helm)
 
-	# Akkılıç + bronz kabza
+	var plume_mesh := BoxMesh.new()
+	plume_mesh.size = Vector3(0.05, 0.20, 0.14)
+	var plume := MeshInstance3D.new()
+	plume.mesh = plume_mesh
+	plume.position = Vector3(0.0, 2.02, 0.04)
+	plume.rotation_degrees = Vector3(22.0, 0.0, 0.0)
+	plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	plume.material_override = robe_mat
+	_visual_root.add_child(plume)
+
+	# Akkilic + sivri uc + bronz balcak + kabza
 	var sword_mesh := BoxMesh.new()
-	sword_mesh.size = Vector3(0.06, 1.08, 0.11)
+	sword_mesh.size = Vector3(0.055, 1.06, 0.105)
 	_sword_mesh = MeshInstance3D.new()
 	_sword_mesh.name = "Akkilic"
 	_sword_mesh.mesh = sword_mesh
-	_sword_mesh.position = Vector3(0.42, 1.08, -0.32)
+	_sword_mesh.position = Vector3(0.43, 1.08, -0.32)
 	_sword_mesh.rotation_degrees = Vector3(-22.0, 0.0, -8.0)
 	_sword_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_sword_mesh.material_override = sword_mat
 	_visual_root.add_child(_sword_mesh)
 
+	var tip_mesh := CylinderMesh.new()
+	tip_mesh.top_radius = 0.005; tip_mesh.bottom_radius = 0.052; tip_mesh.height = 0.22; tip_mesh.radial_segments = 4
+	var tip := MeshInstance3D.new()
+	tip.mesh = tip_mesh
+	tip.position = Vector3(0.0, 0.62, 0.0)
+	tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tip.material_override = sword_mat
+	_sword_mesh.add_child(tip)
+
 	var guard_mesh := BoxMesh.new()
-	guard_mesh.size = Vector3(0.24, 0.06, 0.08)
+	guard_mesh.size = Vector3(0.28, 0.06, 0.08)
 	var guard := MeshInstance3D.new()
 	guard.mesh = guard_mesh
 	guard.position = Vector3(0.0, -0.46, 0.0)
@@ -330,20 +416,38 @@ func _build_collision_and_visuals() -> void:
 	guard.material_override = bronze_mat
 	_sword_mesh.add_child(guard)
 
-	# Yuvarlak kalkan + bronz göbek
+	var grip_mesh := CylinderMesh.new()
+	grip_mesh.top_radius = 0.028; grip_mesh.bottom_radius = 0.032; grip_mesh.height = 0.20; grip_mesh.radial_segments = 6
+	var grip := MeshInstance3D.new()
+	grip.mesh = grip_mesh
+	grip.position = Vector3(0.0, -0.58, 0.0)
+	grip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	grip.material_override = leather_mat
+	_sword_mesh.add_child(grip)
+
+	# Yuvarlak kalkan + bronz cerceve ve gobek
 	var shield_mesh := CylinderMesh.new()
-	shield_mesh.top_radius = 0.34; shield_mesh.bottom_radius = 0.34; shield_mesh.height = 0.06; shield_mesh.radial_segments = 12
+	shield_mesh.top_radius = 0.34; shield_mesh.bottom_radius = 0.34; shield_mesh.height = 0.055; shield_mesh.radial_segments = 14
 	_shield_mesh = MeshInstance3D.new()
 	_shield_mesh.name = "Kalkan"
 	_shield_mesh.mesh = shield_mesh
-	_shield_mesh.position = Vector3(-0.42, 1.06, -0.22)
+	_shield_mesh.position = Vector3(-0.44, 1.06, -0.22)
 	_shield_mesh.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	_shield_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_shield_mesh.material_override = shield_mat
 	_visual_root.add_child(_shield_mesh)
 
+	var shield_rim_mesh := CylinderMesh.new()
+	shield_rim_mesh.top_radius = 0.37; shield_rim_mesh.bottom_radius = 0.37; shield_rim_mesh.height = 0.04; shield_rim_mesh.radial_segments = 14
+	var shield_rim := MeshInstance3D.new()
+	shield_rim.mesh = shield_rim_mesh
+	shield_rim.position = Vector3(0.0, -0.006, 0.0)
+	shield_rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shield_rim.material_override = bronze_mat
+	_shield_mesh.add_child(shield_rim)
+
 	var boss_mesh := SphereMesh.new()
-	boss_mesh.radius = 0.09; boss_mesh.height = 0.11
+	boss_mesh.radius = 0.095; boss_mesh.height = 0.12; boss_mesh.radial_segments = 8; boss_mesh.rings = 4
 	var boss := MeshInstance3D.new()
 	boss.mesh = boss_mesh
 	boss.position = Vector3(0.0, 0.05, 0.0)

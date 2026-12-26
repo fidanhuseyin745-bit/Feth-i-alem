@@ -1184,14 +1184,50 @@ func _build_south_river_and_crossings() -> void:
 	_world_root.add_child(river)
 
 
+func _make_foliage_shader_material() -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode cull_disabled, diffuse_lambert, specular_disabled;
+
+varying vec3 inst_pos;
+
+void vertex() {
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	inst_pos = wp;
+	float sway_mask = clamp(VERTEX.y + 0.3, 0.0, 1.0);
+	float wind = sin(TIME * 2.1 + wp.x * 0.35 + wp.z * 0.25) * 0.14;
+	VERTEX.x += wind * sway_mask;
+	VERTEX.z += wind * 0.45 * sway_mask;
+}
+
+void fragment() {
+	float n = fract(sin(dot(floor(inst_pos.xz * 2.0), vec2(12.9898, 78.233))) * 43758.5453);
+	vec3 olive = vec3(0.30, 0.35, 0.18);
+	vec3 dry_gold = vec3(0.49, 0.43, 0.22);
+	ALBEDO = mix(olive, dry_gold, n);
+	ROUGHNESS = 0.96;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	return mat
+
+
 func _build_chunked_multimeshes() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
 	var chunk_size: float = WORLD_SIZE / float(CHUNK_COUNT)
 
 	var grass_mesh := PrismMesh.new()
-	grass_mesh.size = Vector3(0.32, 0.62, 0.22)
-	var grass_mat := _get_mat("grass_olive", Color(0.31, 0.35, 0.20))
+	grass_mesh.size = Vector3(0.28, 0.72, 0.14)
+	var grass_mat: Material = _make_foliage_shader_material()
+	var shrub_mesh := SphereMesh.new()
+	shrub_mesh.radius = 0.55
+	shrub_mesh.height = 0.68
+	shrub_mesh.radial_segments = 6
+	shrub_mesh.rings = 3
+	var shrub_mat := _get_mat("steppe_shrub", Color(0.25, 0.31, 0.17))
 
 	var trunk_mesh := CylinderMesh.new()
 	trunk_mesh.top_radius = 0.22
@@ -1214,22 +1250,41 @@ func _build_chunked_multimeshes() -> void:
 			var min_x: float = -HALF_WORLD + float(cx) * chunk_size
 			var min_z: float = -HALF_WORLD + float(cz) * chunk_size
 
-			var g_mm := MultiMesh.new()
-			g_mm.transform_format = MultiMesh.TRANSFORM_3D
-			g_mm.mesh = grass_mesh
-			g_mm.instance_count = 16
-			for gi: int in range(16):
+			var g_xforms: Array[Transform3D] = []
+			for gi: int in range(44):
 				var gx: float = rng.randf_range(min_x, min_x + chunk_size)
 				var gz: float = rng.randf_range(min_z, min_z + chunk_size)
+				if get_road_distance(gx, gz) < 5.5 or is_river_zone(gx, gz):
+					continue
+				if Vector2(gx, gz).length() < 21.0:
+					continue
 				var gy: float = get_terrain_height(gx, gz)
-				g_mm.set_instance_transform(gi, Transform3D(Basis.IDENTITY, Vector3(gx, gy + 0.28, gz)))
-			var g_inst := MultiMeshInstance3D.new()
-			g_inst.multimesh = g_mm
-			g_inst.material_override = grass_mat
-			g_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			g_inst.visibility_range_end = 65.0
-			_world_root.add_child(g_inst)
-			_grass_chunks.append(g_inst)
+				if gy > 10.0:
+					continue
+				var g_scale: float = rng.randf_range(0.75, 1.55)
+				var g_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(g_scale, rng.randf_range(0.7, 1.4), g_scale))
+				g_xforms.append(Transform3D(g_basis, Vector3(gx, gy + 0.28 * g_scale, gz)))
+			if not g_xforms.is_empty():
+				var g_inst: MultiMeshInstance3D = _add_multimesh(_world_root, grass_mesh, grass_mat, g_xforms)
+				g_inst.visibility_range_end = 65.0
+				_grass_chunks.append(g_inst)
+
+			var s_xforms: Array[Transform3D] = []
+			for si: int in range(8):
+				var sx: float = rng.randf_range(min_x, min_x + chunk_size)
+				var sz: float = rng.randf_range(min_z, min_z + chunk_size)
+				if get_road_distance(sx, sz) < 7.0 or is_river_zone(sx, sz) or Vector2(sx, sz).length() < 23.0:
+					continue
+				var sy: float = get_terrain_height(sx, sz)
+				if sy > 9.0:
+					continue
+				var sc: float = rng.randf_range(0.65, 1.35)
+				var s_basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc * 1.15, sc * 0.78, sc))
+				s_xforms.append(Transform3D(s_basis, Vector3(sx, sy + 0.22 * sc, sz)))
+			if not s_xforms.is_empty():
+				var s_inst: MultiMeshInstance3D = _add_multimesh(_world_root, shrub_mesh, shrub_mat, s_xforms)
+				s_inst.visibility_range_end = 95.0
+				_grass_chunks.append(s_inst)
 
 			if min_x > 40.0 or min_z < -100.0:
 				var tr_mm := MultiMesh.new()

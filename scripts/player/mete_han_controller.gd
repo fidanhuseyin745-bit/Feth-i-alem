@@ -492,10 +492,12 @@ func _build_camera_rig() -> void:
 	_camera = Camera3D.new()
 	_camera.name = "PlayerCamera"
 	_camera.position = Vector3(0.0, 0.0, camera_distance)
+	_camera.near = 0.2
+	_camera.far = 420.0
 	_camera.fov = 58.0
-	_camera.far = 320.0
 	_camera.current = true
 	_camera_pivot.add_child(_camera)
+	_camera.make_current()
 
 
 func _unhandled_input(event: InputEvent) -> void:

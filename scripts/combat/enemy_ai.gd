@@ -180,35 +180,35 @@ func _build_collision_and_visuals() -> void:
 	var cloak_mat := _make_material(Color(0.28, 0.14, 0.12), 0.94, 0.0)
 	var weapon_mat := _make_material(Color(0.46, 0.44, 0.48), 0.42, 0.72)
 
-	# 2 ayri bacak + cizme
-	var e_leg_mesh := CylinderMesh.new()
-	e_leg_mesh.top_radius = 0.125; e_leg_mesh.bottom_radius = 0.10; e_leg_mesh.height = 0.72; e_leg_mesh.radial_segments = 8
+	var horn_mat := _make_material(Color(0.78, 0.72, 0.58), 0.75, 0.0)
+	var e_leg_mesh := CapsuleMesh.new()
+	e_leg_mesh.radius = 0.115 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.095
+	e_leg_mesh.height = 0.68
+	e_leg_mesh.radial_segments = 8; e_leg_mesh.rings = 3
 	for side: float in [-1.0, 1.0]:
 		var e_leg := MeshInstance3D.new()
 		e_leg.mesh = e_leg_mesh
-		e_leg.position = Vector3(side * 0.18, 0.36, 0.0)
+		e_leg.position = Vector3(side * (0.20 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.15), 0.40, 0.0)
 		e_leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		e_leg.material_override = armor_mat
 		_visual_root.add_child(e_leg)
 
-	# Govde
 	var torso_mesh := CylinderMesh.new()
-	torso_mesh.top_radius = 0.38 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.31
-	torso_mesh.bottom_radius = 0.30 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.25
-	torso_mesh.height = 0.86
+	torso_mesh.top_radius = 0.42 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.30
+	torso_mesh.bottom_radius = 0.32 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.24
+	torso_mesh.height = 0.88
 	torso_mesh.radial_segments = 10
 	var torso := MeshInstance3D.new()
 	torso.mesh = torso_mesh
-	torso.position = Vector3(0.0, 1.08, 0.0)
+	torso.position = Vector3(0.0, 1.10, 0.0)
 	torso.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	torso.material_override = _body_material
 	_visual_root.add_child(torso)
 
-	# Kemer / kusak
 	var belt_mesh := CylinderMesh.new()
-	belt_mesh.top_radius = 0.32 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.27
-	belt_mesh.bottom_radius = 0.33 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.28
-	belt_mesh.height = 0.14
+	belt_mesh.top_radius = 0.34 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.26
+	belt_mesh.bottom_radius = 0.35 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.27
+	belt_mesh.height = 0.15
 	belt_mesh.radial_segments = 10
 	var belt := MeshInstance3D.new()
 	belt.mesh = belt_mesh
@@ -217,102 +217,112 @@ func _build_collision_and_visuals() -> void:
 	belt.material_override = armor_mat
 	_visual_root.add_child(belt)
 
-	# 2 ayri kol + omuz zirhi
-	var e_arm_mesh := CylinderMesh.new()
-	e_arm_mesh.top_radius = 0.105; e_arm_mesh.bottom_radius = 0.085; e_arm_mesh.height = 0.62; e_arm_mesh.radial_segments = 8
+	var e_arm_mesh := CapsuleMesh.new()
+	e_arm_mesh.radius = 0.105 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.075
+	e_arm_mesh.height = 0.64
+	e_arm_mesh.radial_segments = 8; e_arm_mesh.rings = 3
 	for side: float in [-1.0, 1.0]:
 		var e_arm := MeshInstance3D.new()
 		e_arm.mesh = e_arm_mesh
-		e_arm.position = Vector3(side * (0.46 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.39), 1.12, 0.0)
+		e_arm.position = Vector3(side * (0.48 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.38), 1.14, 0.0)
 		e_arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		e_arm.material_override = _body_material
 		_visual_root.add_child(e_arm)
 
 		var pauldron_mesh := SphereMesh.new()
-		pauldron_mesh.radius = 0.24 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.16
-		pauldron_mesh.height = 0.30 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.22
-		pauldron_mesh.radial_segments = 8
-		pauldron_mesh.rings = 4
+		pauldron_mesh.radius = 0.25 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.15
+		pauldron_mesh.height = 0.30 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.20
+		pauldron_mesh.radial_segments = 8; pauldron_mesh.rings = 4
 		var pauldron := MeshInstance3D.new()
 		pauldron.mesh = pauldron_mesh
-		pauldron.position = Vector3(side * (0.46 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.37), 1.44, 0.0)
+		pauldron.position = Vector3(side * (0.46 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.36), 1.46, 0.0)
 		pauldron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pauldron.material_override = armor_mat
 		_visual_root.add_child(pauldron)
 
-	# Sirt pelerini
 	var cloak_mesh := BoxMesh.new()
-	cloak_mesh.size = Vector3(0.62, 0.98, 0.06)
+	cloak_mesh.size = Vector3(0.64, 1.02, 0.06)
 	var cloak := MeshInstance3D.new()
 	cloak.mesh = cloak_mesh
 	cloak.position = Vector3(0.0, 1.02, 0.30)
 	cloak.rotation_degrees = Vector3(10.0, 0.0, 0.0)
-	cloak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cloak.material_override = cloak_mat
 	_visual_root.add_child(cloak)
 
-	# Bas
 	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.28 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.21
+	head_mesh.radius = 0.29 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.20
 	head_mesh.height = 0.56 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.42
-	head_mesh.radial_segments = 8
-	head_mesh.rings = 5
+	head_mesh.radial_segments = 10; head_mesh.rings = 6
 	var head := MeshInstance3D.new()
 	head.mesh = head_mesh
-	head.position = Vector3(0.0, 1.72, 0.0)
-	head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	head.position = Vector3(0.0, 1.74, 0.0)
 	head.material_override = _body_material
 	_visual_root.add_child(head)
 
 	if enemy_type == EnemyType.TEPEGOZ_BOSS:
-		var eye_mat := _make_material(Color(1.0, 0.24, 0.12), 0.25, 0.0, Color(1.0, 0.20, 0.08), 2.2)
+		# Tepegoz: Tek parlayan iri goz, kalin kas, cift boynuz ve disler
+		var eye_mat := _make_material(Color(1.0, 0.22, 0.10), 0.22, 0.0, Color(1.0, 0.18, 0.06), 2.4)
 		var eye_mesh := SphereMesh.new()
-		eye_mesh.radius = 0.11; eye_mesh.height = 0.20; eye_mesh.radial_segments = 8; eye_mesh.rings = 4
+		eye_mesh.radius = 0.115; eye_mesh.height = 0.20; eye_mesh.radial_segments = 8; eye_mesh.rings = 4
 		var eye := MeshInstance3D.new()
 		eye.name = "TepegozEye"
 		eye.mesh = eye_mesh
-		eye.position = Vector3(0.0, 1.78, -0.24)
-		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		eye.position = Vector3(0.0, 1.80, -0.25)
 		eye.material_override = eye_mat
 		_visual_root.add_child(eye)
 
 		var brow_mesh := BoxMesh.new()
-		brow_mesh.size = Vector3(0.36, 0.08, 0.14)
+		brow_mesh.size = Vector3(0.38, 0.08, 0.14)
 		var brow := MeshInstance3D.new()
 		brow.mesh = brow_mesh
-		brow.position = Vector3(0.0, 1.90, -0.25)
-		brow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		brow.position = Vector3(0.0, 1.92, -0.26)
 		brow.material_override = armor_mat
 		_visual_root.add_child(brow)
+
+		for side: float in [-1.0, 1.0]:
+			var horn_m := CylinderMesh.new()
+			horn_m.top_radius = 0.015; horn_m.bottom_radius = 0.075; horn_m.height = 0.34; horn_m.radial_segments = 6
+			var horn := MeshInstance3D.new()
+			horn.mesh = horn_m
+			horn.position = Vector3(side * 0.22, 2.04, 0.0)
+			horn.rotation_degrees = Vector3(0.0, 0.0, -side * 28.0)
+			horn.material_override = horn_mat
+			_visual_root.add_child(horn)
+
+			var tusk_m := CylinderMesh.new()
+			tusk_m.top_radius = 0.008; tusk_m.bottom_radius = 0.032; tusk_m.height = 0.14; tusk_m.radial_segments = 5
+			var tusk := MeshInstance3D.new()
+			tusk.mesh = tusk_m
+			tusk.position = Vector3(side * 0.10, 1.62, -0.24)
+			tusk.rotation_degrees = Vector3(20.0, 0.0, 0.0)
+			tusk.material_override = horn_mat
+			_visual_root.add_child(tusk)
 	else:
+		# Bozkir Haydudu: Sivri migfer + burunluk
 		var helm_mesh := CylinderMesh.new()
-		helm_mesh.top_radius = 0.05; helm_mesh.bottom_radius = 0.23; helm_mesh.height = 0.26; helm_mesh.radial_segments = 8
+		helm_mesh.top_radius = 0.05; helm_mesh.bottom_radius = 0.22; helm_mesh.height = 0.26; helm_mesh.radial_segments = 8
 		var helm := MeshInstance3D.new()
 		helm.mesh = helm_mesh
-		helm.position = Vector3(0.0, 1.92, 0.0)
-		helm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		helm.position = Vector3(0.0, 1.94, 0.0)
 		helm.material_override = armor_mat
 		_visual_root.add_child(helm)
 
-	# Silah (buyuk gurz veya balta)
 	var club_mesh := CylinderMesh.new()
-	club_mesh.top_radius = 0.08; club_mesh.bottom_radius = 0.05; club_mesh.height = 1.22; club_mesh.radial_segments = 6
+	club_mesh.top_radius = 0.08; club_mesh.bottom_radius = 0.05; club_mesh.height = 1.24; club_mesh.radial_segments = 6
 	var club := MeshInstance3D.new()
 	club.mesh = club_mesh
-	club.position = Vector3(0.54, 1.08, -0.32)
+	club.position = Vector3(0.56, 1.08, -0.32)
 	club.rotation_degrees = Vector3(-20.0, 0.0, -12.0)
-	club.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	club.material_override = weapon_mat
 	_visual_root.add_child(club)
 
 	var mace_head_mesh := SphereMesh.new()
-	mace_head_mesh.radius = 0.24 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.14
-	mace_head_mesh.height = 0.44 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.26
+	mace_head_mesh.radius = 0.26 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.14
+	mace_head_mesh.height = 0.46 if enemy_type == EnemyType.TEPEGOZ_BOSS else 0.26
 	mace_head_mesh.radial_segments = 6; mace_head_mesh.rings = 4
 	var mace_head := MeshInstance3D.new()
 	mace_head.mesh = mace_head_mesh
 	mace_head.position = Vector3(0.0, 0.56, 0.0)
-	mace_head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mace_head.material_override = armor_mat
 	club.add_child(mace_head)
 

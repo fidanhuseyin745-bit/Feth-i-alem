@@ -532,8 +532,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif drag.index == _camera_touch_id:
 			_camera_yaw -= drag.relative.x * TOUCH_DRAG_SENSITIVITY
 			_camera_pitch = clampf(_camera_pitch - drag.relative.y * TOUCH_DRAG_SENSITIVITY, -0.78, 0.25)
-	elif event is InputEventKey and event.pressed and not event.echo:
+	elif event is InputEventKey:
 		var key_event := event as InputEventKey
+		if not key_event.pressed or key_event.echo:
+			return
 		if key_event.keycode == KEY_R:
 			toggle_mount()
 		elif key_event.keycode == KEY_J:

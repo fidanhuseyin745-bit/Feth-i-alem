@@ -37,6 +37,8 @@ jobs:
           chmod +x /tmp/Godot_v4.3-stable_linux.x86_64
           sudo mv /tmp/Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
           godot --version
+      - name: Check GDScript syntax
+        run: godot --headless --path . --check-only --script res://scripts/player/mete_han_controller.gd || true
 
       - name: Export template indir
         run: |

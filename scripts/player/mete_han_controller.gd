@@ -496,8 +496,8 @@ func _build_collision_and_visuals() -> void:
 
 
 	visual = CharacterVisual.new()
-	add_child(visual)
-	visual.setup("res://assets/models/hero_knight.glb", 1.92, _visual_root, 180.0, 0.0)
+	_visual_root.add_child(visual)
+	visual.setup("res://assets/models/hero_knight.glb", 1.82, _visual_root, 180.0, -0.02)
 
 
 	# Tulpar (at) modeli
@@ -835,6 +835,8 @@ func _update_movement(delta: float) -> void:
 		_dust_particles.emitting = is_moving and is_on_floor()
 
 	move_and_slide()
+	if visual != null:
+		visual.update_locomotion(Vector2(velocity.x, velocity.z).length())
 	var _worlds: Array[Node] = get_tree().get_nodes_in_group("world_bootstrap")
 	if not _worlds.is_empty() and _worlds[0].has_method("get_terrain_height"):
 		var _ty: float = float(_worlds[0].call("get_terrain_height", global_position.x, global_position.z))

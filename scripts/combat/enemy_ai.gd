@@ -102,6 +102,55 @@ func _make_material(albedo: Color, roughness: float = 0.88, metallic: float = 0.
 	return mat
 
 
+func _try_load_enemy_glb(path: String, target_height: float) -> Node3D:
+	if not ResourceLoader.exists(path):
+		return null
+	var res: Resource = load(path)
+	if not (res is PackedScene):
+		return null
+	var inst: Node = (res as PackedScene).instantiate()
+	if not (inst is Node3D):
+		return null
+	var root := inst as Node3D
+	_optimize_glb_node(root)
+	var bounds := AABB()
+	var has_any: bool = false
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D and (cur as MeshInstance3D).mesh != null:
+			var aabb: AABB = (cur as MeshInstance3D).get_aabb()
+			if not has_any:
+				bounds = aabb
+				has_any = true
+			else:
+				bounds = bounds.merge(aabb)
+		for child: Node in cur.get_children():
+			stack.append(child)
+	if has_any and bounds.size.y > 0.01:
+		var s: float = target_height / bounds.size.y
+		root.scale = Vector3.ONE * s
+		root.position.y = -bounds.position.y * s
+	return root
+
+
+func _optimize_glb_node(node: Node) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh != null:
+			for surf: int in range(mi.mesh.get_surface_count()):
+				var mat: Material = mi.get_active_material(surf)
+				if mat is StandardMaterial3D:
+					var sm := mat.duplicate() as StandardMaterial3D
+					sm.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+					sm.roughness = 0.90
+					mi.set_surface_override_material(surf, sm)
+	for child: Node in node.get_children():
+		_optimize_glb_node(child)
+
+
 func _build_collision_and_visuals() -> void:
 	var scale_factor: float = 1.9 if enemy_type == EnemyType.TEPEGOZ_BOSS else 1.0
 
@@ -119,6 +168,12 @@ func _build_collision_and_visuals() -> void:
 	_visual_root.name = "EnemyModel"
 	_visual_root.scale = Vector3.ONE * scale_factor
 	add_child(_visual_root)
+
+	if enemy_type == EnemyType.BOZKIR_HAYDUDU:
+		var glb_enemy: Node3D = _try_load_enemy_glb("res://assets/models/enemy.glb", 1.85)
+		if glb_enemy != null:
+			_visual_root.add_child(glb_enemy)
+			return
 
 	_body_material = _make_material(_base_albedo, 0.90, 0.06)
 	var armor_mat := _make_material(Color(0.22, 0.21, 0.24), 0.55, 0.58)

@@ -975,6 +975,39 @@ func _build_camp_foliage_ring(parent: Node3D) -> void:
 		sinst.visibility_range_end = 95.0
 		_grass_chunks.append(sinst)
 
+	# Instanced uzun bozkir basaklari (tek draw call)
+	var tuft_mesh := PrismMesh.new()
+	tuft_mesh.size = Vector3(0.22, 1.35, 0.12)
+	var tuft_mm := MultiMesh.new()
+	tuft_mm.transform_format = MultiMesh.TRANSFORM_3D
+	tuft_mm.use_colors = true
+	tuft_mm.mesh = tuft_mesh
+	var tuft_xforms: Array[Transform3D] = []
+	var tuft_colors: Array[Color] = []
+	for k: int in range(420):
+		var tang: float = rng.randf_range(0.0, TAU)
+		var trad: float = rng.randf_range(19.5, 78.0)
+		var tx: float = cos(tang) * trad
+		var tz: float = sin(tang) * trad
+		if get_road_distance(tx, tz) < 4.5 or is_river_zone(tx, tz):
+			continue
+		var ty: float = get_terrain_height(tx, tz)
+		var tsc: float = rng.randf_range(0.75, 1.45)
+		var tb := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(tsc, tsc * rng.randf_range(0.85, 1.35), tsc))
+		tuft_xforms.append(Transform3D(tb, Vector3(tx, ty + 0.52 * tsc, tz)))
+		tuft_colors.append(Color(rng.randf_range(0.82, 1.18), rng.randf_range(0.80, 1.12), rng.randf_range(0.72, 1.05)))
+	tuft_mm.instance_count = tuft_xforms.size()
+	for ti: int in range(tuft_xforms.size()):
+		tuft_mm.set_instance_transform(ti, tuft_xforms[ti])
+		tuft_mm.set_instance_color(ti, tuft_colors[ti])
+	var tuft_inst := MultiMeshInstance3D.new()
+	tuft_inst.multimesh = tuft_mm
+	tuft_inst.material_override = g_mat
+	tuft_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tuft_inst.visibility_range_end = 75.0
+	parent.add_child(tuft_inst)
+	_grass_chunks.append(tuft_inst)
+
 
 func _build_han_otagi() -> void:
 	var han := Node3D.new()
@@ -1284,9 +1317,12 @@ void vertex() {
 
 void fragment() {
 	float n = fract(sin(dot(floor(inst_pos.xz * 2.0), vec2(12.9898, 78.233))) * 43758.5453);
-	vec3 olive = vec3(0.30, 0.35, 0.18);
-	vec3 dry_gold = vec3(0.49, 0.43, 0.22);
-	ALBEDO = mix(olive, dry_gold, n);
+	float tip = clamp(inst_pos.y * 0.08 + 0.5, 0.0, 1.0);
+	vec3 olive = vec3(0.26, 0.34, 0.16);
+	vec3 dry_gold = vec3(0.55, 0.47, 0.23);
+	vec3 lush = vec3(0.32, 0.42, 0.19);
+	vec3 base_c = mix(olive, dry_gold, n);
+	ALBEDO = mix(base_c, lush, tip * 0.25) * COLOR.rgb;
 	ROUGHNESS = 0.96;
 }
 """

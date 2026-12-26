@@ -475,11 +475,11 @@ func _build_environment_and_sun() -> void:
 	# Gün batımına yakın sıcak bozkır göğü
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = Color(0.22, 0.27, 0.44)
-	sky_mat.sky_horizon_color = Color(0.96, 0.60, 0.34)
+	sky_mat.sky_horizon_color = Color(0.84, 0.54, 0.34)
 	sky_mat.sky_curve = 0.12
 	sky_mat.ground_bottom_color = Color(0.18, 0.14, 0.11)
 	sky_mat.ground_horizon_color = Color(0.72, 0.47, 0.31)
-	sky_mat.sun_angle_max = 28.0
+	sky_mat.sun_angle_max = 18.0
 	sky_mat.sun_curve = 0.12
 
 	var sky := Sky.new()
@@ -491,13 +491,13 @@ func _build_environment_and_sun() -> void:
 	_env.sky = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.ambient_light_color = Color(0.58, 0.48, 0.48)
-	_env.ambient_light_energy = 0.76
+	_env.ambient_light_energy = 0.54
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	_env.tonemap_exposure = 1.05
 	_env.fog_enabled = true
-	_env.fog_light_color = Color(0.86, 0.57, 0.39)
-	_env.fog_light_energy = 0.9
-	_env.fog_density = 0.0019
+	_env.fog_light_color = Color(0.70, 0.50, 0.37)
+	_env.fog_light_energy = 0.56
+	_env.fog_density = 0.0015
 	_env.fog_sky_affect = 0.15
 	_env.fog_sun_scatter = 0.18
 

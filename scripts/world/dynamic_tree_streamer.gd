@@ -2,8 +2,7 @@ extends Node3D
 class_name DynamicTreeStreamer
 
 ## Agaclari oyuncunun gorus acisi ve cevresinde dinamik olarak tutar.
-## Oyuncu hareket ettikce arkada kalan agaclari random onune tasir.
-## Tek cift MultiMesh (govde + yaprak = 2 draw call) ile calisir ve dokulari dogrudan yukler.
+## Tek cift MultiMesh (govde + 3 katmanli yaprak = 2 draw call) ile calisir.
 
 @export var tree_count: int = 56
 @export var view_radius: float = 95.0
@@ -31,13 +30,14 @@ func _ready() -> void:
 	# Govde mesh & dokusu
 	var trunk_mesh := CylinderMesh.new()
 	trunk_mesh.top_radius = 0.24
-	trunk_mesh.bottom_radius = 0.42
+	trunk_mesh.bottom_radius = 0.44
 	trunk_mesh.height = 4.6
 	trunk_mesh.radial_segments = 6
+	trunk_mesh.rings = 1
 
 	var wood_mat := StandardMaterial3D.new()
-	wood_mat.albedo_color = Color(0.55, 0.40, 0.28)
-	wood_mat.roughness = 0.90
+	wood_mat.albedo_color = Color(0.58, 0.42, 0.30)
+	wood_mat.roughness = 0.92
 	var wood_col := _load_tex("res://assets/textures/wood_color.jpg")
 	if wood_col != null:
 		wood_mat.albedo_texture = wood_col
@@ -46,17 +46,38 @@ func _ready() -> void:
 	if wood_nrm != null:
 		wood_mat.normal_enabled = true
 		wood_mat.normal_texture = wood_nrm
-		wood_mat.normal_scale = 1.2
+		wood_mat.normal_scale = 0.9
 
-	# Yaprak mesh & dokusu
-	var leaf_mesh := ConeMesh.new()
-	leaf_mesh.top_radius = 0.12
-	leaf_mesh.bottom_radius = 2.35
-	leaf_mesh.height = 4.2
-	leaf_mesh.radial_segments = 7
+	# 3 katmanli cam/bozkir taci (Godot 4'te ConeMesh yerine CylinderMesh kullanilir)
+	var t1 := CylinderMesh.new()
+	t1.top_radius = 0.55
+	t1.bottom_radius = 2.45
+	t1.height = 2.3
+	t1.radial_segments = 8
+	t1.rings = 1
+
+	var t2 := CylinderMesh.new()
+	t2.top_radius = 0.42
+	t2.bottom_radius = 1.92
+	t2.height = 2.1
+	t2.radial_segments = 8
+	t2.rings = 1
+
+	var t3 := CylinderMesh.new()
+	t3.top_radius = 0.08
+	t3.bottom_radius = 1.32
+	t3.height = 2.0
+	t3.radial_segments = 8
+	t3.rings = 1
+
+	var st_leaf := SurfaceTool.new()
+	st_leaf.create_from(t1, 0)
+	st_leaf.append_from(t2, 0, Transform3D(Basis(Vector3.UP, 0.39), Vector3(0.0, 1.65, 0.0)))
+	st_leaf.append_from(t3, 0, Transform3D(Basis(Vector3.UP, 0.78), Vector3(0.0, 3.20, 0.0)))
+	var leaf_mesh: ArrayMesh = st_leaf.commit()
 
 	var leaf_mat := StandardMaterial3D.new()
-	leaf_mat.albedo_color = Color(0.24, 0.46, 0.18)
+	leaf_mat.albedo_color = Color(0.46, 0.72, 0.36)
 	leaf_mat.roughness = 0.88
 	leaf_mat.vertex_color_use_as_albedo = true
 	var leaf_col := _load_tex("res://assets/textures/grass_color.jpg")
@@ -67,7 +88,7 @@ func _ready() -> void:
 	if leaf_nrm != null:
 		leaf_mat.normal_enabled = true
 		leaf_mat.normal_texture = leaf_nrm
-		leaf_mat.normal_scale = 1.0
+		leaf_mat.normal_scale = 0.65
 
 	_trunk_mm = MultiMesh.new()
 	_trunk_mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -147,16 +168,16 @@ func _place_tree_in_view(idx: int, origin: Vector3, fwd: Vector3) -> void:
 	if world != null and world.has_method("get_terrain_height"):
 		ty = world.call("get_terrain_height", tx, tz)
 
-	var sc: float = _rng.randf_range(0.85, 1.65)
+	var sc: float = _rng.randf_range(0.85, 1.60)
 	var yaw: float = _rng.randf_range(0.0, TAU)
 	var t_basis := Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc, sc))
-	var l_basis := Basis(Vector3.UP, yaw).scaled(Vector3(sc * 1.15, sc * 1.10, sc * 1.15))
+	var l_basis := Basis(Vector3.UP, yaw).scaled(Vector3(sc, sc, sc))
 
 	_positions[idx] = Vector3(tx, ty, tz)
 	_trunk_mm.set_instance_transform(idx, Transform3D(t_basis, Vector3(tx, ty + 2.1 * sc, tz)))
-	_leaf_mm.set_instance_transform(idx, Transform3D(l_basis, Vector3(tx, ty + 5.1 * sc, tz)))
+	_leaf_mm.set_instance_transform(idx, Transform3D(l_basis, Vector3(tx, ty + 3.0 * sc, tz)))
 	_leaf_mm.set_instance_color(idx, Color(
-		_rng.randf_range(0.75, 1.12),
-		_rng.randf_range(0.82, 1.18),
-		_rng.randf_range(0.68, 0.96)
+		_rng.randf_range(0.76, 1.06),
+		_rng.randf_range(0.84, 1.12),
+		_rng.randf_range(0.70, 0.94)
 	))

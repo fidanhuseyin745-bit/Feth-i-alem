@@ -39,6 +39,7 @@ jobs:
           godot --version
       - name: Check GDScript syntax
         run: godot --headless --path . --check-only --script res://scripts/player/mete_han_controller.gd
+          godot --headless --path . --check-only --script res://scripts/world/bozkir_bootstrap.gd
 
       - name: Export template indir
         run: |

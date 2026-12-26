@@ -1,5 +1,4 @@
 
-```gdscript
 extends Node3D
 
 ## ÖTÜKEN: Kök Börü — 640x640m Tarihi Gerçekçi Low-Poly Bozkır Dünyası
@@ -1243,4 +1242,3 @@ func _build_camera() -> void:
 	_world_root.add_child(cam)
 	cam.look_at_from_position(Vector3(22, 16, 30), Vector3(0, 2, 0), Vector3.UP)
 	cam.current = true
-```

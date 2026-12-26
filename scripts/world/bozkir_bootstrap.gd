@@ -401,7 +401,7 @@ void fragment() {
 	col = mix(col, d, low_mask * 0.35);
 	float cam_dist = length(CAMERA_POSITION_WORLD - world_pos);
 	float pom_fade = 1.0 - smoothstep(6.0, 18.0, cam_dist);
-	if (pom_fade > 0.01) {
+	if (false && pom_fade > 0.01) {
 		vec3 v_world = normalize(CAMERA_POSITION_WORLD - world_pos);
 		vec3 v_ts = normalize(vec3(v_world.x, v_world.z, max(abs(v_world.y), 0.18)));
 		vec2 p_uv = pom_uv(uv, world_pos.xz, v_ts, 0.028 * pom_fade);
@@ -1226,7 +1226,7 @@ func _apply_full_graphics_suite(parent: Node3D) -> void:
 		if not found.is_empty():
 			sun = found[0] as DirectionalLight3D
 	if sun != null:
-		sun.shadow_enabled = true
+		sun.shadow_enabled = false
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 		sun.directional_shadow_max_distance = 48.0
 		sun.shadow_blur = 0.6
@@ -1237,14 +1237,14 @@ func _apply_full_graphics_suite(parent: Node3D) -> void:
 		var we := envs[0] as WorldEnvironment
 		if we != null and we.environment != null:
 			var env := we.environment
-			env.glow_enabled = true
+			env.glow_enabled = false
 			env.glow_intensity = 0.45
 			env.glow_bloom = 0.14
 			env.glow_hdr_threshold = 0.95
 			env.adjustment_enabled = true
-			env.adjustment_brightness = 1.04
-			env.adjustment_contrast = 1.12
-			env.adjustment_saturation = 1.16
+			env.adjustment_brightness = 0.96
+			env.adjustment_contrast = 1.04
+			env.adjustment_saturation = 0.96
 
 	_build_procedural_rocks(parent)
 	_build_volumetric_rays(parent)

@@ -27,6 +27,7 @@ func _ready() -> void:
 	mat.albedo_color = Color(0.45, 0.62, 0.28)
 	mat.roughness = 0.92
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.vertex_color_use_as_albedo = true
 	if ResourceLoader.exists("res://assets/textures/grass_color.jpg"):
 		mat.albedo_texture = load("res://assets/textures/grass_color.jpg") as Texture2D
 	if ResourceLoader.exists("res://assets/textures/grass_normal.png"):
@@ -90,7 +91,7 @@ func _place_random_in_view(idx: int, origin: Vector3, fwd: Vector3) -> void:
 
 	var sc: float = _rng.randf_range(0.65, 1.35)
 	var b := Basis(Vector3.UP, _rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * _rng.randf_range(0.7, 1.2), sc))
-	var pos := Vector3(gx, gy + 0.18 * sc, gz)
+	var pos := Vector3(gx, gy + 0.30 * sc, gz)
 
 	_positions[idx] = pos
 	_mm.set_instance_transform(idx, Transform3D(b, pos))

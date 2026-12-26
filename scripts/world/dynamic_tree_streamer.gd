@@ -58,6 +58,7 @@ func _ready() -> void:
 	var leaf_mat := StandardMaterial3D.new()
 	leaf_mat.albedo_color = Color(0.24, 0.46, 0.18)
 	leaf_mat.roughness = 0.88
+	leaf_mat.vertex_color_use_as_albedo = true
 	var leaf_col := _load_tex("res://assets/textures/grass_color.jpg")
 	if leaf_col != null:
 		leaf_mat.albedo_texture = leaf_col

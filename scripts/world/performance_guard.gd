@@ -7,7 +7,7 @@ class_name PerformanceGuard
 @export var check_interval: float = 1.2
 
 var _timer: float = 0.0
-var _quality_level: int = 1 # 2=Yuksek, 1=Orta, 0=Hizli
+var _quality_level: int = 0 # 2=Yuksek, 1=Orta, 0=Hizli
 
 func _ready() -> void:
 	name = "PerformanceGuard"
@@ -49,10 +49,10 @@ func _apply_tier(tier: int) -> void:
 		if sun != null:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 			if tier == 2:
-				sun.shadow_enabled = true
+				sun.shadow_enabled = false
 				sun.directional_shadow_max_distance = 65.0
 			elif tier == 1:
-				sun.shadow_enabled = true
+				sun.shadow_enabled = false
 				sun.directional_shadow_max_distance = 45.0
 			else:
 				sun.shadow_enabled = false

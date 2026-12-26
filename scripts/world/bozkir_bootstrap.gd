@@ -544,18 +544,9 @@ func _normalize_glb_to_height(root: Node3D, target_height: float) -> void:
 		root.position.y = -combined.position.y * s
 
 
-func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col: Color, is_main: bool = false) -> Node3D:
+func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col: Color, _is_main: bool = false) -> Node3D:
 	var root := Node3D.new()
 	root.position = Vector3(pos.x, get_terrain_height(pos.x, pos.z), pos.z)
-
-	if is_main:
-		var custom_glb: Node3D = _try_load_optional_glb("res://assets/models/otag.glb")
-		if custom_glb != null:
-			_disable_shadows_recursive(custom_glb)
-			_normalize_glb_to_height(custom_glb, 4.8)
-			root.add_child(custom_glb)
-			return root
-
 	root.scale = Vector3.ONE * scale_f
 
 	var wall_mat := _get_mat("felt_wall", Color(0.88, 0.84, 0.78), Color(0, 0, 0), 0.0, "res://assets/textures/felt_color.jpg")
@@ -614,10 +605,68 @@ func _build_all_obas_and_landmarks() -> void:
 	# 1. Han Otağı (Merkez)
 	var han := Node3D.new()
 	han.name = "HanOtagi"
-	han.add_child(_build_yurt(Vector3(0, 0, 0), 1.35, "roof_crimson", Color(0.43, 0.14, 0.12), true))
-	for i: int in range(6):
-		var a: float = (TAU / 6.0) * float(i)
-		han.add_child(_build_yurt(Vector3(cos(a) * 16.0, 0, sin(a) * 16.0), 0.7, "roof_beige", Color(0.55, 0.48, 0.38)))
+	han.add_child(_build_yurt(Vector3(0, 0, 0), 1.18, "roof_crimson", Color(0.43, 0.14, 0.12), true))
+	for i: int in range(4):
+		var a: float = (TAU / 4.0) * float(i) + 0.65
+		han.add_child(_build_yurt(Vector3(cos(a) * 16.0, 0, sin(a) * 16.0), 0.72, "roof_beige", Color(0.55, 0.48, 0.38)))
+
+	# Tozlu toprak meydan yaması
+	var plaza_m := CylinderMesh.new()
+	plaza_m.top_radius = 20.0
+	plaza_m.bottom_radius = 20.5
+	plaza_m.height = 0.08
+	plaza_m.radial_segments = 18
+	var plaza := MeshInstance3D.new()
+	plaza.mesh = plaza_m
+	plaza.position = Vector3(0.0, 0.05, 2.0)
+	plaza.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	plaza.material_override = _get_mat("plaza_dirt", Color(0.82, 0.74, 0.62), Color(0, 0, 0), 0.0, "res://assets/textures/dirt_color.jpg")
+	han.add_child(plaza)
+
+	# Taşlı kamp ateşi (odun + alev)
+	var fire_base := Vector3(0.0, get_terrain_height(0.0, 9.5), 9.5)
+	var stone_mat_f := _get_mat("slate_stone", Color(0.88, 0.88, 0.86), Color(0, 0, 0), 0.0, "res://assets/textures/rock_color.jpg")
+	for si: int in range(6):
+		var sa: float = (TAU / 6.0) * float(si)
+		var sm := SphereMesh.new()
+		sm.radius = 0.24; sm.height = 0.32; sm.radial_segments = 6; sm.rings = 3
+		var st_m := MeshInstance3D.new()
+		st_m.mesh = sm
+		st_m.position = fire_base + Vector3(cos(sa) * 0.72, 0.12, sin(sa) * 0.72)
+		st_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		st_m.material_override = stone_mat_f
+		han.add_child(st_m)
+
+	var flame_m := SphereMesh.new()
+	flame_m.radius = 0.36; flame_m.height = 0.72; flame_m.radial_segments = 6; flame_m.rings = 4
+	var flame := MeshInstance3D.new()
+	flame.mesh = flame_m
+	flame.position = fire_base + Vector3(0.0, 0.42, 0.0)
+	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flame.material_override = _get_mat("campfire_flame", Color(0.98, 0.56, 0.18), Color(0.95, 0.48, 0.12), 2.0)
+	han.add_child(flame)
+
+	# 2 Tuğ / sancak direği
+	var wood_m := _get_mat("dark_oak", Color(0.82, 0.76, 0.70), Color(0, 0, 0), 0.0, "res://assets/textures/wood_color.jpg")
+	var banner_m := _get_mat("banner_crimson", Color(0.48, 0.16, 0.14))
+	for side: float in [-1.0, 1.0]:
+		var pm := CylinderMesh.new()
+		pm.top_radius = 0.07; pm.bottom_radius = 0.09; pm.height = 4.6; pm.radial_segments = 6
+		var pole := MeshInstance3D.new()
+		pole.mesh = pm
+		pole.position = Vector3(side * 5.8, get_terrain_height(side * 5.8, 7.0) + 2.3, 7.0)
+		pole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pole.material_override = wood_m
+		han.add_child(pole)
+		var fm := BoxMesh.new()
+		fm.size = Vector3(0.9, 1.6, 0.05)
+		var flag := MeshInstance3D.new()
+		flag.mesh = fm
+		flag.position = Vector3(0.48 * side, 1.2, 0.0)
+		flag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		flag.material_override = banner_m
+		pole.add_child(flag)
+
 	_campfire_light = OmniLight3D.new()
 	_campfire_light.position = Vector3(0, 1.4, 9.5)
 	_campfire_light.light_color = Color(0.95, 0.58, 0.25)
@@ -733,12 +782,19 @@ func _build_chunked_multimeshes() -> void:
 	grass_mesh.size = Vector3(0.32, 0.62, 0.22)
 	var grass_mat := _get_mat("grass_olive", Color(0.31, 0.35, 0.20))
 
-	var tree_mesh := CylinderMesh.new()
-	tree_mesh.top_radius = 0.2
-	tree_mesh.bottom_radius = 1.9
-	tree_mesh.height = 7.4
-	tree_mesh.radial_segments = 6
-	var tree_mat := _get_mat("pine_dark", Color(0.18, 0.25, 0.15))
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.24
+	trunk_mesh.bottom_radius = 0.42
+	trunk_mesh.height = 3.8
+	trunk_mesh.radial_segments = 6
+	var trunk_mat := _get_mat("dark_oak", Color(0.82, 0.76, 0.70), Color(0, 0, 0), 0.0, "res://assets/textures/wood_color.jpg")
+
+	var foliage_mesh := SphereMesh.new()
+	foliage_mesh.radius = 2.0
+	foliage_mesh.height = 2.2
+	foliage_mesh.radial_segments = 6
+	foliage_mesh.rings = 4
+	var tree_mat := _get_mat("pine_dark", Color(0.20, 0.27, 0.15))
 
 	for cz: int in range(CHUNK_COUNT):
 		for cx: int in range(CHUNK_COUNT):
@@ -763,17 +819,32 @@ func _build_chunked_multimeshes() -> void:
 			_grass_chunks.append(g_inst)
 
 			if min_x > 40.0 or min_z < -100.0:
-				var t_mm := MultiMesh.new()
-				t_mm.transform_format = MultiMesh.TRANSFORM_3D
-				t_mm.mesh = tree_mesh
-				t_mm.instance_count = 6
+				var tr_mm := MultiMesh.new()
+				tr_mm.transform_format = MultiMesh.TRANSFORM_3D
+				tr_mm.mesh = trunk_mesh
+				tr_mm.instance_count = 6
+				var fl_mm := MultiMesh.new()
+				fl_mm.transform_format = MultiMesh.TRANSFORM_3D
+				fl_mm.mesh = foliage_mesh
+				fl_mm.instance_count = 18
 				for i: int in range(6):
 					var tx: float = rng.randf_range(min_x, min_x + chunk_size)
 					var tz: float = rng.randf_range(min_z, min_z + chunk_size)
 					var ty: float = get_terrain_height(tx, tz)
-					t_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(tx, ty + 3.6, tz)))
+					tr_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(tx, ty + 1.9, tz)))
+					fl_mm.set_instance_transform(i * 3, Transform3D(Basis.IDENTITY.scaled(Vector3(1.15, 0.9, 1.1)), Vector3(tx, ty + 4.1, tz)))
+					fl_mm.set_instance_transform(i * 3 + 1, Transform3D(Basis.IDENTITY.scaled(Vector3(0.85, 0.85, 0.85)), Vector3(tx + 0.45, ty + 5.3, tz - 0.3)))
+					fl_mm.set_instance_transform(i * 3 + 2, Transform3D(Basis.IDENTITY.scaled(Vector3(0.62, 0.78, 0.62)), Vector3(tx - 0.3, ty + 6.4, tz + 0.25)))
+				var tr_inst := MultiMeshInstance3D.new()
+				tr_inst.multimesh = tr_mm
+				tr_inst.material_override = trunk_mat
+				tr_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				tr_inst.visibility_range_end = 200.0
+				_world_root.add_child(tr_inst)
+				_tree_chunks.append(tr_inst)
+
 				var t_inst := MultiMeshInstance3D.new()
-				t_inst.multimesh = t_mm
+				t_inst.multimesh = fl_mm
 				t_inst.material_override = tree_mat
 				t_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				t_inst.visibility_range_end = 200.0

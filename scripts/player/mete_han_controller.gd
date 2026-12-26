@@ -877,6 +877,8 @@ func toggle_mount() -> void:
 
 
 func set_blocking(active: bool) -> void:
+	if visual != null:
+		visual.rotation_degrees.x = -8.0 if active else 0.0
 	if is_blocking == active:
 		return
 	is_blocking = active
@@ -885,6 +887,8 @@ func set_blocking(active: bool) -> void:
 
 
 func perform_akkilic_attack() -> bool:
+	if visual != null:
+		visual.play_once("attack", 0.48)
 	if _attack_cooldown_timer > 0.0 or stamina < STAMINA_COST_ATTACK:
 		return false
 	stamina = maxf(0.0, stamina - STAMINA_COST_ATTACK)

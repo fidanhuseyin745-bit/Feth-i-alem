@@ -190,6 +190,11 @@ func _build_collision_and_visuals() -> void:
 	_visual_root = Node3D.new()
 	_visual_root.name = "MeteHanModel"
 	add_child(_visual_root)
+	var glb_hero: Node3D = _try_load_glb("res://assets/models/mete_han.glb", 1.92)
+	if glb_hero != null:
+		_visual_root.add_child(glb_hero)
+		_build_camera_rig()
+		return
 
 	var armor_mat := _make_material(Color(0.26, 0.28, 0.32), 0.72, 0.55)
 	var iron_mat := _make_material(Color(0.20, 0.22, 0.26), 0.65, 0.68)

@@ -350,6 +350,29 @@ float fbm(vec2 p) {
 	return v;
 }
 
+float terrain_height_sample(vec2 p) {
+	return fbm(p * 0.045) * 0.65 + vnoise(p * 0.55) * 0.35;
+}
+
+vec2 pom_uv(vec2 base_uv, vec2 wp_xz, vec3 view_dir_ts, float scale) {
+	const float num_layers = 6.0;
+	float layer_depth = 1.0 / num_layers;
+	float cur_depth = 0.0;
+	vec2 P = view_dir_ts.xy / max(view_dir_ts.z, 0.25) * scale;
+	vec2 delta_uv = P / num_layers;
+	vec2 cur_uv = base_uv;
+	vec2 cur_wp = wp_xz;
+	float cur_h = 1.0 - terrain_height_sample(cur_wp);
+	for (int i = 0; i < 6; i++) {
+		if (cur_depth >= cur_h) break;
+		cur_uv -= delta_uv;
+		cur_wp -= delta_uv * 16.0;
+		cur_h = 1.0 - terrain_height_sample(cur_wp);
+		cur_depth += layer_depth;
+	}
+	return cur_uv;
+}
+
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -370,6 +393,16 @@ void fragment() {
 	col += (micro_n - 0.5) * 0.06;
 	float low_mask = 1.0 - smoothstep(-2.0, 1.4, world_pos.y);
 	col = mix(col, d, low_mask * 0.35);
+	float cam_dist = length(CAMERA_POSITION_WORLD - world_pos);
+	float pom_fade = 1.0 - smoothstep(10.0, 42.0, cam_dist);
+	if (pom_fade > 0.01) {
+		vec3 v_world = normalize(CAMERA_POSITION_WORLD - world_pos);
+		vec3 v_ts = normalize(vec3(v_world.x, v_world.z, max(abs(v_world.y), 0.18)));
+		vec2 p_uv = pom_uv(uv, world_pos.xz, v_ts, 0.028 * pom_fade);
+		vec3 p_grass = texture(grass_tex, p_uv).rgb;
+		vec3 p_rock = texture(rock_tex, p_uv * 0.65).rgb;
+		col = mix(col, mix(p_grass, p_rock, smoothstep(0.20, 0.52, slope)), pom_fade * 0.65);
+	}
 	float h_c = dot(col, vec3(0.299, 0.587, 0.114));
 	float h_x = dot(mix(texture(grass_tex, uv + vec2(0.015, 0.0)).rgb, texture(rock_tex, (uv + vec2(0.015, 0.0)) * 0.65).rgb, smoothstep(0.20, 0.52, slope)), vec3(0.299, 0.587, 0.114));
 	float h_y = dot(mix(texture(grass_tex, uv + vec2(0.0, 0.015)).rgb, texture(rock_tex, (uv + vec2(0.0, 0.015)) * 0.65).rgb, smoothstep(0.20, 0.52, slope)), vec3(0.299, 0.587, 0.114));

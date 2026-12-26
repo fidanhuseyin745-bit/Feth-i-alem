@@ -15,17 +15,15 @@ var meshes: Array[MeshInstance3D] = []
 var busy := false
 var dead := false
 
-# hide_root: eski kutu/silindirlerin bulundugu dugum
-# foot_y: ayaklarin yerel yuksekligi (govde merkezi orijinse orn. -0.9)
 func setup(path: String, height: float, hide_root: Node, yaw := 180.0,
 		foot_y := 0.0, hide_parts: Array = []) -> bool:
 	var scene := load(path) as PackedScene
 	if scene == null:
 		push_warning("Model yuklenemedi: " + path)
-		return false # eski gorsel kalir
+		return false
 
 	_hide_old(hide_root)
-	_hide_old.call_deferred(hide_root) # _ready sonrasinda eklenen parcalar
+	_hide_old.call_deferred(hide_root)
 	get_tree().create_timer(0.5).timeout.connect(_hide_old.bind(hide_root))
 
 	var model := scene.instantiate() as Node3D
@@ -67,13 +65,22 @@ func setup(path: String, height: float, hide_root: Node, yaw := 180.0,
 		_play("idle")
 	return true
 
+func _hide_old(hide_root: Node) -> void:
+	if not is_instance_valid(hide_root):
+		return
+	for m in hide_root.find_children("*", "MeshInstance3D", true, false):
+		if m in meshes or m.is_in_group("keep_visible"):
+			continue
+		m.layers = 0
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 func _find_clip(keys: Array) -> String:
 	var list := anim.get_animation_list()
-	for k in keys: # once tam ad
+	for k in keys:
 		for a in list:
 			if a.to_lower().get_slice("|", a.get_slice_count("|") - 1) == k:
 				return a
-	for k in keys: # sonra kismi eslesme
+	for k in keys:
 		for a in list:
 			if k in a.to_lower():
 				return a
@@ -88,7 +95,6 @@ func update_locomotion(speed: float, run_at := 3.5) -> void:
 		return
 	_play("run" if speed > run_at else ("walk" if speed > 0.2 else "idle"))
 
-# duration > 0 ise animasyon mevcut saldiri suresine uydurulur
 func play_once(key: String, duration := 0.0) -> void:
 	if dead or anim == null or clips.get(key, "") == "":
 		return
@@ -117,13 +123,3 @@ func flash() -> void:
 	for m in meshes:
 		if is_instance_valid(m):
 			m.material_overlay = null
-
-
-func _hide_old(hide_root: Node) -> void:
-	if not is_instance_valid(hide_root):
-		return
-	for m in hide_root.find_children("*", "MeshInstance3D", true, false):
-		if m in meshes or m.is_in_group("keep_visible"):
-			continue
-		m.layers = 0
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

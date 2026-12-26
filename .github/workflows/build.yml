@@ -78,6 +78,8 @@ jobs:
 
       - name: Export preset keystore güncelle
         run: |
+          TPL_APK="$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
+          sed -i "s|custom_template/debug=\"\"|custom_template/debug=\"${TPL_APK}\"|g" export_presets.cfg
           sed -i 's|keystore/debug=""|keystore/debug="/tmp/debug.keystore"|g' export_presets.cfg
           sed -i 's|keystore/debug_user=""|keystore/debug_user="androiddebugkey"|g' export_presets.cfg
           sed -i 's|keystore/debug_password=""|keystore/debug_password="android"|g' export_presets.cfg
@@ -87,6 +89,10 @@ jobs:
           timeout 120 godot --headless --import --quit
 
       - name: APK export et
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /tmp/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           set +e
           godot --headless --verbose --export-debug "Android" OtukenKokBoru.apk > export.log 2>&1

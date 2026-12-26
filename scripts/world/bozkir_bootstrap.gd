@@ -1,3 +1,5 @@
+
+```gdscript
 extends Node3D
 
 ## ÖTÜKEN: Kök Börü — 640x640m Tarihi Gerçekçi Low-Poly Bozkır Dünyası
@@ -25,6 +27,8 @@ var _rock_chunks: Array[MultiMeshInstance3D] = []
 var _tree_chunks: Array[MultiMeshInstance3D] = []
 var _campfire_sparks: CPUParticles3D
 var _campfire_light: OmniLight3D
+var _flame_layers: Array[MeshInstance3D] = []
+var _flame_base_y: float = 0.0
 var _fire_flicker_time: float = 0.0
 var _current_preset: int = 1
 var _waypoint_beacon: MeshInstance3D
@@ -124,9 +128,18 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if _campfire_light != null:
-		_fire_flicker_time += delta * 6.8
-		_campfire_light.light_energy = 1.65 + sin(_fire_flicker_time) * 0.22
+	_fire_flicker_time += delta * 6.8
+	if is_instance_valid(_campfire_light):
+		_campfire_light.light_energy = 1.9 + sin(_fire_flicker_time) * 0.2 + sin(_fire_flicker_time * 2.3) * 0.1
+	for li: int in range(_flame_layers.size()):
+		var layer: MeshInstance3D = _flame_layers[li]
+		if not is_instance_valid(layer):
+			continue
+		var pulse: float = sin(_fire_flicker_time * (1.3 + float(li) * 0.45) + float(li) * 2.1) * 0.11
+		var cone: CylinderMesh = layer.mesh as CylinderMesh
+		layer.scale = Vector3(1.0 - pulse * 0.5, 1.0 + pulse, 1.0 - pulse * 0.5)
+		layer.position.y = _flame_base_y + cone.height * (1.0 + pulse) * 0.5
+		layer.rotation.y += delta * (0.8 + float(li) * 0.5)
 
 
 func get_oba_list() -> Array[Dictionary]:
@@ -235,6 +248,7 @@ func build_world() -> void:
 	_grass_chunks.clear()
 	_rock_chunks.clear()
 	_tree_chunks.clear()
+	_flame_layers.clear()
 
 	_world_root = Node3D.new()
 	_world_root.name = "BozkirWorld"
@@ -279,6 +293,16 @@ func _get_mat(key: String, albedo: Color, emission: Color = Color(0, 0, 0), emis
 		mat.emission = emission
 		mat.emission_energy_multiplier = emission_energy
 	_material_cache[key] = mat
+	return mat
+
+
+func _make_flame_material(color: Color, priority: int) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color
+	if color.a < 1.0:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.render_priority = priority
 	return mat
 
 
@@ -368,29 +392,34 @@ func _disable_shadows_recursive(node: Node) -> void:
 
 
 func _build_environment_and_sun() -> void:
+	# Gün batımına yakın sıcak bozkır göğü
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.26, 0.33, 0.42)
-	sky_mat.sky_horizon_color = Color(0.72, 0.58, 0.44)
-	sky_mat.ground_bottom_color = Color(0.20, 0.18, 0.15)
-	sky_mat.ground_horizon_color = Color(0.58, 0.48, 0.38)
-	sky_mat.sun_angle_max = 20.0
+	sky_mat.sky_top_color = Color(0.22, 0.27, 0.44)
+	sky_mat.sky_horizon_color = Color(0.96, 0.60, 0.34)
+	sky_mat.sky_curve = 0.12
+	sky_mat.ground_bottom_color = Color(0.18, 0.14, 0.11)
+	sky_mat.ground_horizon_color = Color(0.72, 0.47, 0.31)
+	sky_mat.sun_angle_max = 28.0
+	sky_mat.sun_curve = 0.12
 
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
 
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color(0.48, 0.52, 0.58)
-	_env.ambient_light_energy = 0.72
+	_env.ambient_light_color = Color(0.58, 0.48, 0.48)
+	_env.ambient_light_energy = 0.76
 	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	_env.tonemap_exposure = 1.0
+	_env.tonemap_exposure = 1.05
 	_env.fog_enabled = true
-	_env.fog_light_color = Color(0.68, 0.58, 0.46)
-	_env.fog_depth_begin = 140.0
-	_env.fog_depth_end = 420.0
-	_env.fog_density = 0.0028
+	_env.fog_light_color = Color(0.86, 0.57, 0.39)
+	_env.fog_light_energy = 0.9
+	_env.fog_density = 0.0019
+	_env.fog_sky_affect = 0.15
+	_env.fog_sun_scatter = 0.18
 
 	var world_env := WorldEnvironment.new()
 	world_env.name = "WorldEnvironment"
@@ -399,12 +428,10 @@ func _build_environment_and_sun() -> void:
 
 	_sun = DirectionalLight3D.new()
 	_sun.name = "Gunes"
-	_sun.light_color = Color(0.95, 0.78, 0.56)
-	_sun.light_energy = 1.25
+	_sun.light_color = Color(1.0, 0.68, 0.40)
+	_sun.light_energy = 1.45
 	_sun.shadow_enabled = false
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	_sun.directional_shadow_max_distance = 32.0
-	_sun.rotation_degrees = Vector3(-28.0, 42.0, 0.0)
+	_sun.rotation_degrees = Vector3(-17.0, 42.0, 0.0)
 	_world_root.add_child(_sun)
 
 
@@ -427,9 +454,9 @@ func _build_terrain() -> void:
 			verts[idx] = Vector3(wx, wy, wz)
 			colors[idx] = _get_terrain_color(wx, wz, wy)
 
-	for iz: int in range(GRID_RES):
-		for ix: int in range(GRID_RES):
-			var i0: int = iz * (GRID_RES + 1) + ix
+	for qz: int in range(GRID_RES):
+		for qx: int in range(GRID_RES):
+			var i0: int = qz * (GRID_RES + 1) + qx
 			var i1: int = i0 + 1
 			var i2: int = i0 + (GRID_RES + 1)
 			var i3: int = i2 + 1
@@ -724,8 +751,69 @@ func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col:
 
 	return root
 
+
+func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, local_pos: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = local_pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+func _add_multimesh(parent: Node3D, mesh: Mesh, mat: Material, xforms: Array[Transform3D]) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = xforms.size()
+	for k: int in range(xforms.size()):
+		mm.set_instance_transform(k, xforms[k])
+	var inst := MultiMeshInstance3D.new()
+	inst.multimesh = mm
+	inst.material_override = mat
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	inst.visibility_range_end = 140.0
+	parent.add_child(inst)
+	return inst
+
+
+func _make_cylinder(top_r: float, bottom_r: float, tall: float, segments: int) -> CylinderMesh:
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = top_r
+	cyl.bottom_radius = bottom_r
+	cyl.height = tall
+	cyl.radial_segments = segments
+	cyl.rings = 1
+	return cyl
+
+
+func _camp_ground_y(x: float, z: float) -> float:
+	var ground: float = get_terrain_height(x, z)
+	if Vector2(x, z).distance_to(Vector2(0.0, 2.0)) < 20.0:
+		ground = maxf(ground, 0.09) # Meydan yamasının üstü
+	return ground
+
+
 func _build_all_obas_and_landmarks() -> void:
-	# 1. Han Otağı (Merkez)
+	_build_han_otagi()
+	_build_yurt_camp("BozkurtObasi", Vector2(-135.0, -125.0), 11.0, 0.8, "roof_iron", Color(0.26, 0.28, 0.31))
+	_build_yurt_camp("AkcaKervanObasi", Vector2(128.0, 122.0), 12.0, 0.78, "roof_cream", Color(0.68, 0.62, 0.50))
+	_build_yurt_camp("KizilkirHaydutObasi", Vector2(-145.0, 138.0), 12.0, 0.75, "roof_raider", Color(0.32, 0.16, 0.14))
+	_build_ulukayin()
+	_build_kanyon()
+
+
+func _build_yurt_camp(camp_name: String, center: Vector2, radius: float, yurt_scale: float, roof_key: String, roof_col: Color) -> void:
+	var camp := Node3D.new()
+	camp.name = camp_name
+	for i: int in range(4):
+		var a: float = (TAU / 4.0) * float(i)
+		camp.add_child(_build_yurt(Vector3(center.x + cos(a) * radius, 0, center.y + sin(a) * radius), yurt_scale, roof_key, roof_col))
+	_world_root.add_child(camp)
+
+
+func _build_han_otagi() -> void:
 	var han := Node3D.new()
 	han.name = "HanOtagi"
 	han.add_child(_build_yurt(Vector3(0, 0, 0), 1.18, "roof_crimson", Color(0.43, 0.14, 0.12), true))
@@ -734,133 +822,249 @@ func _build_all_obas_and_landmarks() -> void:
 		han.add_child(_build_yurt(Vector3(cos(a) * 16.0, 0, sin(a) * 16.0), 0.72, "roof_beige", Color(0.55, 0.48, 0.38)))
 
 	# Tozlu toprak meydan yaması
-	var plaza_m := CylinderMesh.new()
-	plaza_m.top_radius = 20.0
-	plaza_m.bottom_radius = 20.5
-	plaza_m.height = 0.08
-	plaza_m.radial_segments = 18
-	var plaza := MeshInstance3D.new()
-	plaza.mesh = plaza_m
-	plaza.position = Vector3(0.0, 0.05, 2.0)
-	plaza.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	plaza.material_override = _get_mat("plaza_dirt", Color(0.82, 0.74, 0.62), Color(0, 0, 0), 0.0, "res://assets/textures/dirt_color.jpg")
-	han.add_child(plaza)
+	var plaza_mat := _get_mat("plaza_dirt", Color(0.82, 0.74, 0.62), Color(0, 0, 0), 0.0, "res://assets/textures/dirt_color.jpg")
+	_add_mesh(han, _make_cylinder(20.0, 20.5, 0.08, 18), plaza_mat, Vector3(0.0, 0.05, 2.0))
 
-	# Taşlı kamp ateşi (odun + alev)
-	var fire_base := Vector3(0.0, get_terrain_height(0.0, 9.5), 9.5)
-	var stone_mat_f := _get_mat("slate_stone", Color(0.88, 0.88, 0.86), Color(0, 0, 0), 0.0, "res://assets/textures/rock_color.jpg")
-	for si: int in range(6):
-		var sa: float = (TAU / 6.0) * float(si)
-		var sm := SphereMesh.new()
-		sm.radius = 0.24; sm.height = 0.32; sm.radial_segments = 6; sm.rings = 3
-		var st_m := MeshInstance3D.new()
-		st_m.mesh = sm
-		st_m.position = fire_base + Vector3(cos(sa) * 0.72, 0.12, sin(sa) * 0.72)
-		st_m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		st_m.material_override = stone_mat_f
-		han.add_child(st_m)
-
-	var flame_m := SphereMesh.new()
-	flame_m.radius = 0.36; flame_m.height = 0.72; flame_m.radial_segments = 6; flame_m.rings = 4
-	var flame := MeshInstance3D.new()
-	flame.mesh = flame_m
-	flame.position = fire_base + Vector3(0.0, 0.42, 0.0)
-	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	flame.material_override = _get_mat("campfire_flame", Color(0.98, 0.56, 0.18), Color(0.95, 0.48, 0.12), 2.0)
-	han.add_child(flame)
-
-	# 2 Tuğ / sancak direği
-	var wood_m := _get_mat("dark_oak", Color(0.82, 0.76, 0.70), Color(0, 0, 0), 0.0, "res://assets/textures/wood_color.jpg")
-	var banner_m := _get_mat("banner_crimson", Color(0.48, 0.16, 0.14))
+	_build_campfire(han, Vector3(0.0, _camp_ground_y(0.0, 9.5), 9.5))
 	for side: float in [-1.0, 1.0]:
-		var pm := CylinderMesh.new()
-		pm.top_radius = 0.07; pm.bottom_radius = 0.09; pm.height = 4.6; pm.radial_segments = 6
-		var pole := MeshInstance3D.new()
-		pole.mesh = pm
-		pole.position = Vector3(side * 5.8, get_terrain_height(side * 5.8, 7.0) + 2.3, 7.0)
-		pole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		pole.material_override = wood_m
-		han.add_child(pole)
-		var fm := BoxMesh.new()
-		fm.size = Vector3(0.9, 1.6, 0.05)
-		var flag := MeshInstance3D.new()
-		flag.mesh = fm
-		flag.position = Vector3(0.48 * side, 1.2, 0.0)
-		flag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		flag.material_override = banner_m
-		pole.add_child(flag)
-
-	_campfire_light = OmniLight3D.new()
-	_campfire_light.position = Vector3(0, 1.4, 9.5)
-	_campfire_light.light_color = Color(0.95, 0.58, 0.25)
-	_campfire_light.light_energy = 1.65
-	_campfire_light.omni_range = 14.0
-	han.add_child(_campfire_light)
+		_build_banner(han, Vector3(side * 5.8, _camp_ground_y(side * 5.8, 7.0), 7.0), side)
+	_build_log_seats(han, Vector2(0.0, 9.5))
+	_build_supply_crates(han)
+	_build_rock_clusters(han)
 	_world_root.add_child(han)
 
-	# 2. Bozkurt Obası (Kuzeybatı)
-	var bozkurt := Node3D.new()
-	bozkurt.name = "BozkurtObasi"
-	for i: int in range(4):
-		var a: float = (TAU / 4.0) * float(i)
-		bozkurt.add_child(_build_yurt(Vector3(-135 + cos(a) * 11, 0, -125 + sin(a) * 11), 0.8, "roof_iron", Color(0.26, 0.28, 0.31)))
-	_world_root.add_child(bozkurt)
 
-	# 3. Akça Kervan Obası (Güneydoğu)
-	var akca := Node3D.new()
-	akca.name = "AkcaKervanObasi"
-	for i: int in range(4):
-		var a: float = (TAU / 4.0) * float(i)
-		akca.add_child(_build_yurt(Vector3(128 + cos(a) * 12, 0, 122 + sin(a) * 12), 0.78, "roof_cream", Color(0.68, 0.62, 0.50)))
-	_world_root.add_child(akca)
+func _build_campfire(parent: Node3D, fire_base: Vector3) -> void:
+	# Taş halka
+	var stone_mesh := SphereMesh.new()
+	stone_mesh.radius = 0.23
+	stone_mesh.height = 0.32
+	stone_mesh.radial_segments = 6
+	stone_mesh.rings = 3
+	var stone_xforms: Array[Transform3D] = []
+	for si: int in range(9):
+		var sa: float = (TAU / 9.0) * float(si)
+		stone_xforms.append(Transform3D(Basis(Vector3.UP, sa), fire_base + Vector3(cos(sa) * 0.9, 0.1, sin(sa) * 0.9)))
+	var stone_mat := _get_mat("camp_rock", Color(0.46, 0.43, 0.40), Color(0, 0, 0), 0.0, "res://assets/textures/rock_color.jpg")
+	_add_multimesh(parent, stone_mesh, stone_mat, stone_xforms)
 
-	# 4. Kızılkır Haydut Obası (Güneybatı)
-	var kizilkir := Node3D.new()
-	kizilkir.name = "KizilkirHaydutObasi"
-	for i: int in range(4):
-		var a: float = (TAU / 4.0) * float(i)
-		kizilkir.add_child(_build_yurt(Vector3(-145 + cos(a) * 12, 0, 138 + sin(a) * 12), 0.75, "roof_raider", Color(0.32, 0.16, 0.14)))
-	_world_root.add_child(kizilkir)
+	# Kor yatağı
+	var ember_mat := _get_mat("ember_bed", Color(0.35, 0.10, 0.04), Color(0.95, 0.30, 0.06), 1.4)
+	_add_mesh(parent, _make_cylinder(0.52, 0.62, 0.07, 10), ember_mat, fire_base + Vector3(0.0, 0.035, 0.0))
 
-	# 5. Ulukayın & Kam Obası (Kuzey)
+	# Çapraz odunlar: 3 yatık + 4 çatılmış
+	var log_xforms: Array[Transform3D] = []
+	for flat_i: int in range(3):
+		var flat_rot := Basis.from_euler(Vector3(0.0, (PI / 3.0) * float(flat_i), PI * 0.5))
+		log_xforms.append(Transform3D(flat_rot, fire_base + Vector3(0.0, 0.11 + 0.06 * float(flat_i), 0.0)))
+	for lean_i: int in range(4):
+		var yaw: float = (TAU / 4.0) * float(lean_i) + 0.4
+		var lean_rot := Basis.from_euler(Vector3(-0.85, yaw, 0.0))
+		log_xforms.append(Transform3D(lean_rot, fire_base + Vector3(sin(yaw) * 0.45, 0.45, cos(yaw) * 0.45)))
+	var log_mat := _get_mat("fire_log", Color(0.30, 0.18, 0.11), Color(0, 0, 0), 0.0, "res://assets/textures/wood_color.jpg")
+	_add_multimesh(parent, _make_cylinder(0.09, 0.11, 1.2, 6), log_mat, log_xforms)
+
+	# Katmanlı alev (dış kızıl, orta turuncu, iç sarı)
+	_flame_base_y = fire_base.y + 0.16
+	var flame_radii: Array[float] = [0.18, 0.32, 0.47]
+	var flame_heights: Array[float] = [0.68, 0.96, 1.22]
+	var flame_colors: Array[Color] = [Color(1.0, 0.90, 0.42, 1.0), Color(1.0, 0.54, 0.10, 0.68), Color(0.90, 0.20, 0.05, 0.42)]
+	for fi: int in range(3):
+		var flame_mesh := _make_cylinder(0.0, flame_radii[fi], flame_heights[fi], 6)
+		var flame_pos := Vector3(fire_base.x, _flame_base_y + flame_heights[fi] * 0.5, fire_base.z)
+		_flame_layers.append(_add_mesh(parent, flame_mesh, _make_flame_material(flame_colors[fi], fi), flame_pos))
+
+	_build_fire_sparks(parent, fire_base)
+
+	_campfire_light = OmniLight3D.new()
+	_campfire_light.position = fire_base + Vector3(0.0, 1.3, 0.0)
+	_campfire_light.light_color = Color(1.0, 0.55, 0.22)
+	_campfire_light.light_energy = 1.9
+	_campfire_light.omni_range = 14.0
+	_campfire_light.shadow_enabled = false
+	parent.add_child(_campfire_light)
+
+
+func _build_fire_sparks(parent: Node3D, fire_base: Vector3) -> void:
+	var spark_mat := StandardMaterial3D.new()
+	spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	spark_mat.vertex_color_use_as_albedo = true
+	spark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var spark_mesh := BoxMesh.new()
+	spark_mesh.size = Vector3(0.045, 0.045, 0.045)
+	spark_mesh.material = spark_mat
+
+	var ramp := Gradient.new()
+	ramp.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	ramp.colors = PackedColorArray([Color(1.0, 0.88, 0.45, 1.0), Color(1.0, 0.42, 0.08, 0.9), Color(0.7, 0.12, 0.02, 0.0)])
+
+	_campfire_sparks = CPUParticles3D.new()
+	_campfire_sparks.name = "AtesKivilcimlari"
+	_campfire_sparks.position = fire_base + Vector3(0.0, 0.7, 0.0)
+	_campfire_sparks.mesh = spark_mesh
+	_campfire_sparks.amount = 24
+	_campfire_sparks.lifetime = 1.9
+	_campfire_sparks.preprocess = 1.0
+	_campfire_sparks.randomness = 0.6
+	_campfire_sparks.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_campfire_sparks.emission_sphere_radius = 0.24
+	_campfire_sparks.direction = Vector3.UP
+	_campfire_sparks.spread = 18.0
+	_campfire_sparks.gravity = Vector3(0.18, 0.45, 0.06)
+	_campfire_sparks.initial_velocity_min = 0.7
+	_campfire_sparks.initial_velocity_max = 1.6
+	_campfire_sparks.scale_amount_min = 0.5
+	_campfire_sparks.scale_amount_max = 1.3
+	_campfire_sparks.color_ramp = ramp
+	_campfire_sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_campfire_sparks.visibility_range_end = 70.0
+	parent.add_child(_campfire_sparks)
+
+
+func _build_banner(parent: Node3D, ground_pos: Vector3, side: float) -> void:
+	var banner := Node3D.new()
+	banner.position = ground_pos
+	parent.add_child(banner)
+
+	var wood_mat := _get_mat("dark_oak", Color(0.52, 0.36, 0.24), Color(0, 0, 0), 0.0, "res://assets/textures/wood_color.jpg")
+	var cloth_mat := _get_mat("banner_crimson", Color(0.55, 0.12, 0.10))
+	var gold_mat := _get_mat("alem_gold", Color(0.95, 0.72, 0.24), Color(0.90, 0.62, 0.16), 0.35)
+	var turquoise_mat := _get_mat("banner_turquoise", Color(0.16, 0.55, 0.58))
+
+	# Direk ve bayrak kolu
+	_add_mesh(banner, _make_cylinder(0.07, 0.10, 5.2, 6), wood_mat, Vector3(0.0, 2.6, 0.0))
+	var arm := _add_mesh(banner, _make_cylinder(0.04, 0.04, 1.25, 5), wood_mat, Vector3(side * 0.58, 4.85, 0.0))
+	arm.rotation.z = PI * 0.5
+
+	# Altın alem: bilezik, küre, mızrak ucu ve iki yay
+	_add_mesh(banner, _make_cylinder(0.16, 0.11, 0.12, 8), gold_mat, Vector3(0.0, 5.24, 0.0))
+	var orb_mesh := SphereMesh.new()
+	orb_mesh.radius = 0.15
+	orb_mesh.height = 0.30
+	orb_mesh.radial_segments = 8
+	orb_mesh.rings = 4
+	_add_mesh(banner, orb_mesh, gold_mat, Vector3(0.0, 5.42, 0.0))
+	_add_mesh(banner, _make_cylinder(0.0, 0.08, 0.50, 6), gold_mat, Vector3(0.0, 5.80, 0.0))
+	for horn_side: float in [-1.0, 1.0]:
+		var horn := _add_mesh(banner, _make_cylinder(0.0, 0.055, 0.44, 5), gold_mat, Vector3(horn_side * 0.20, 5.66, 0.0))
+		horn.rotation.z = -horn_side * 0.55
+
+	# Çift katmanlı bayrak: altın zemin + kızıl kumaş
+	var border_mesh := BoxMesh.new()
+	border_mesh.size = Vector3(1.04, 1.78, 0.04)
+	_add_mesh(banner, border_mesh, gold_mat, Vector3(side * 0.62, 3.92, 0.0))
+	var cloth_mesh := BoxMesh.new()
+	cloth_mesh.size = Vector3(0.86, 1.60, 0.08)
+	_add_mesh(banner, cloth_mesh, cloth_mat, Vector3(side * 0.62, 3.92, 0.0))
+
+	# Orta damga (iki yüzden görünür)
+	var emblem := _add_mesh(banner, _make_cylinder(0.22, 0.22, 0.11, 8), turquoise_mat, Vector3(side * 0.62, 4.05, 0.0))
+	emblem.rotation.x = PI * 0.5
+
+	# Alt flama uçları
+	var tail_mesh := PrismMesh.new()
+	tail_mesh.size = Vector3(0.50, 0.55, 0.05)
+	for tail_off: float in [-0.26, 0.26]:
+		var tail := _add_mesh(banner, tail_mesh, cloth_mat, Vector3(side * 0.62 + tail_off, 2.76, 0.0))
+		tail.rotation.z = PI
+
+
+func _build_log_seats(parent: Node3D, fire_xz: Vector2) -> void:
+	var seat_xforms: Array[Transform3D] = []
+	var cut_xforms: Array[Transform3D] = []
+	var seat_angles: Array[float] = [0.0, 52.0, 128.0, 180.0] # Kapı yönü açık kalır
+	for deg: float in seat_angles:
+		var a: float = deg_to_rad(deg)
+		var px: float = fire_xz.x + cos(a) * 2.7
+		var pz: float = fire_xz.y + sin(a) * 2.7
+		var seat_rot := Basis.from_euler(Vector3(0.0, atan2(-cos(a), -sin(a)), PI * 0.5))
+		var center := Vector3(px, _camp_ground_y(px, pz) + 0.25, pz)
+		seat_xforms.append(Transform3D(seat_rot, center))
+		for end_sign: float in [-1.0, 1.0]:
+			cut_xforms.append(Transform3D(seat_rot, center + seat_rot.y * 0.76 * end_sign))
+
+	var bark_mat := _get_mat("seat_bark", Color(0.40, 0.26, 0.16), Color(0, 0, 0), 0.0, "res://assets/textures/wood_color.jpg")
+	var cut_mat := _get_mat("seat_cut", Color(0.72, 0.54, 0.33))
+	_add_multimesh(parent, _make_cylinder(0.25, 0.25, 1.5, 8), bark_mat, seat_xforms)
+	_add_multimesh(parent, _make_cylinder(0.20, 0.20, 0.03, 8), cut_mat, cut_xforms)
+
+
+func _build_supply_crates(parent: Node3D) -> void:
+	# x, z: konum | y: meydandan yükseklik | w: dönüş
+	var crate_data: Array[Vector4] = [
+		Vector4(7.2, 0.0, -2.4, 0.15), Vector4(8.25, 0.0, -2.1, -0.30), Vector4(7.65, 0.9, -2.3, 0.55),
+		Vector4(-7.4, 0.0, 0.4, -0.20), Vector4(-7.7, 0.0, 1.55, 0.35), Vector4(-7.5, 0.9, 0.9, 0.05)
+	]
+	var crate_xforms: Array[Transform3D] = []
+	var band_xforms: Array[Transform3D] = []
+	for data: Vector4 in crate_data:
+		var crate_rot := Basis(Vector3.UP, data.w)
+		var center := Vector3(data.x, _camp_ground_y(data.x, data.z) + data.y + 0.45, data.z)
+		crate_xforms.append(Transform3D(crate_rot, center))
+		for band_off: float in [-0.26, 0.26]:
+			band_xforms.append(Transform3D(crate_rot, center + Vector3(0.0, band_off, 0.0)))
+
+	var crate_mesh := BoxMesh.new()
+	crate_mesh.size = Vector3(0.9, 0.9, 0.9)
+	var band_mesh := BoxMesh.new()
+	band_mesh.size = Vector3(0.94, 0.10, 0.94)
+	var crate_mat := _get_mat("crate_wood", Color(0.62, 0.44, 0.25), Color(0, 0, 0), 0.0, "res://assets/textures/wood_color.jpg")
+	var band_mat := _get_mat("crate_band", Color(0.20, 0.15, 0.11))
+	_add_multimesh(parent, crate_mesh, crate_mat, crate_xforms)
+	_add_multimesh(parent, band_mesh, band_mat, band_xforms)
+
+
+func _build_rock_clusters(parent: Node3D) -> void:
+	var rock_rng := RandomNumberGenerator.new()
+	rock_rng.seed = 1071
+	var spots: Array[Vector2] = [
+		Vector2(18.5, 0.5), Vector2(-18.0, 3.5), Vector2(3.0, 20.0),
+		Vector2(-4.0, -18.5), Vector2(15.0, 17.0), Vector2(-17.0, -1.5)
+	]
+	var rock_xforms: Array[Transform3D] = []
+	for spot: Vector2 in spots:
+		for ri: int in range(4):
+			var rx: float = spot.x + rock_rng.randf_range(-1.1, 1.1)
+			var rz: float = spot.y + rock_rng.randf_range(-1.1, 1.1)
+			var size_f: float = 1.0 if ri == 0 else rock_rng.randf_range(0.35, 0.7)
+			var rock_rot := Basis(Vector3.UP, rock_rng.randf_range(0.0, TAU)).scaled(Vector3(size_f, size_f * 0.8, size_f))
+			rock_xforms.append(Transform3D(rock_rot, Vector3(rx, _camp_ground_y(rx, rz) + 0.25 * size_f, rz)))
+
+	var rock_mesh := SphereMesh.new()
+	rock_mesh.radius = 0.75
+	rock_mesh.height = 1.1
+	rock_mesh.radial_segments = 6
+	rock_mesh.rings = 3
+	var rock_mat := _get_mat("camp_rock", Color(0.46, 0.43, 0.40), Color(0, 0, 0), 0.0, "res://assets/textures/rock_color.jpg")
+	_rock_chunks.append(_add_multimesh(parent, rock_mesh, rock_mat, rock_xforms))
+
+
+func _build_ulukayin() -> void:
 	var ulu := Node3D.new()
 	ulu.name = "UlukayinKam"
 	var uc := Vector3(0, get_terrain_height(0, -165), -165)
-	var tm := CylinderMesh.new()
-	tm.top_radius = 0.9; tm.bottom_radius = 1.9; tm.height = 14.0; tm.radial_segments = 8
-	var trunk := MeshInstance3D.new()
-	trunk.mesh = tm
-	trunk.position = uc + Vector3(0, 7.0, 0)
-	trunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	trunk.material_override = _get_mat("dark_oak", Color(0.21, 0.15, 0.11))
-	ulu.add_child(trunk)
+	var trunk_mat := _get_mat("dark_oak", Color(0.21, 0.15, 0.11))
+	_add_mesh(ulu, _make_cylinder(0.9, 1.9, 14.0, 8), trunk_mat, uc + Vector3(0, 7.0, 0))
 	var stone_mat := _get_mat("slate_stone", Color(0.88, 0.88, 0.86), Color(0, 0, 0), 0.0, "res://assets/textures/rock_color.jpg")
+	var balbal_mesh := BoxMesh.new()
+	balbal_mesh.size = Vector3(0.9, 3.2, 0.6)
 	for i: int in range(8):
 		var a: float = (TAU / 8.0) * float(i)
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.9, 3.2, 0.6)
-		var b := MeshInstance3D.new()
-		b.mesh = bm
-		b.position = Vector3(cos(a) * 18, get_terrain_height(cos(a) * 18, -165 + sin(a) * 18) + 1.6, -165 + sin(a) * 18)
-		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		b.material_override = stone_mat
-		ulu.add_child(b)
+		var bx: float = cos(a) * 18.0
+		var bz: float = -165.0 + sin(a) * 18.0
+		_add_mesh(ulu, balbal_mesh, stone_mat, Vector3(bx, get_terrain_height(bx, bz) + 1.6, bz))
 	_world_root.add_child(ulu)
 
-	# 6. Kızıl Kanyon & Tepegöz İni (Batı)
+
+func _build_kanyon() -> void:
 	var kanyon := Node3D.new()
 	kanyon.name = "KizilKanyon"
 	var base := Vector3(-188, get_terrain_height(-188, -12), -12)
 	var red_mat := _get_mat("canyon_red", Color(0.92, 0.68, 0.58), Color(0, 0, 0), 0.0, "res://assets/textures/rock_color.jpg")
+	var pillar_mesh := BoxMesh.new()
+	pillar_mesh.size = Vector3(5.0, 12.0, 6.0)
 	for s: float in [-1.0, 1.0]:
-		var pm := BoxMesh.new()
-		pm.size = Vector3(5.0, 12.0, 6.0)
-		var p := MeshInstance3D.new()
-		p.mesh = pm
-		p.position = base + Vector3(0, 6.0, s * 6.5)
-		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		p.material_override = red_mat
-		kanyon.add_child(p)
+		_add_mesh(kanyon, pillar_mesh, red_mat, base + Vector3(0, 6.0, s * 6.5))
 	_world_root.add_child(kanyon)
 
 
@@ -930,11 +1134,11 @@ func _build_chunked_multimeshes() -> void:
 			g_mm.transform_format = MultiMesh.TRANSFORM_3D
 			g_mm.mesh = grass_mesh
 			g_mm.instance_count = 16
-			for i: int in range(16):
+			for gi: int in range(16):
 				var gx: float = rng.randf_range(min_x, min_x + chunk_size)
 				var gz: float = rng.randf_range(min_z, min_z + chunk_size)
 				var gy: float = get_terrain_height(gx, gz)
-				g_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(gx, gy + 0.28, gz)))
+				g_mm.set_instance_transform(gi, Transform3D(Basis.IDENTITY, Vector3(gx, gy + 0.28, gz)))
 			var g_inst := MultiMeshInstance3D.new()
 			g_inst.multimesh = g_mm
 			g_inst.material_override = grass_mat
@@ -952,14 +1156,14 @@ func _build_chunked_multimeshes() -> void:
 				fl_mm.transform_format = MultiMesh.TRANSFORM_3D
 				fl_mm.mesh = foliage_mesh
 				fl_mm.instance_count = 18
-				for i: int in range(6):
+				for ti: int in range(6):
 					var tx: float = rng.randf_range(min_x, min_x + chunk_size)
 					var tz: float = rng.randf_range(min_z, min_z + chunk_size)
 					var ty: float = get_terrain_height(tx, tz)
-					tr_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(tx, ty + 1.9, tz)))
-					fl_mm.set_instance_transform(i * 3, Transform3D(Basis.IDENTITY.scaled(Vector3(1.15, 0.9, 1.1)), Vector3(tx, ty + 4.1, tz)))
-					fl_mm.set_instance_transform(i * 3 + 1, Transform3D(Basis.IDENTITY.scaled(Vector3(0.85, 0.85, 0.85)), Vector3(tx + 0.45, ty + 5.3, tz - 0.3)))
-					fl_mm.set_instance_transform(i * 3 + 2, Transform3D(Basis.IDENTITY.scaled(Vector3(0.62, 0.78, 0.62)), Vector3(tx - 0.3, ty + 6.4, tz + 0.25)))
+					tr_mm.set_instance_transform(ti, Transform3D(Basis.IDENTITY, Vector3(tx, ty + 1.9, tz)))
+					fl_mm.set_instance_transform(ti * 3, Transform3D(Basis.IDENTITY.scaled(Vector3(1.15, 0.9, 1.1)), Vector3(tx, ty + 4.1, tz)))
+					fl_mm.set_instance_transform(ti * 3 + 1, Transform3D(Basis.IDENTITY.scaled(Vector3(0.85, 0.85, 0.85)), Vector3(tx + 0.45, ty + 5.3, tz - 0.3)))
+					fl_mm.set_instance_transform(ti * 3 + 2, Transform3D(Basis.IDENTITY.scaled(Vector3(0.62, 0.78, 0.62)), Vector3(tx - 0.3, ty + 6.4, tz + 0.25)))
 				var tr_inst := MultiMeshInstance3D.new()
 				tr_inst.multimesh = tr_mm
 				tr_inst.material_override = trunk_mat
@@ -1009,14 +1213,12 @@ func apply_graphics_preset(preset_index: int) -> void:
 	_current_preset = clampi(preset_index, 0, 2)
 	var grass_dist: float = 35.0
 	var tree_dist: float = 130.0
-	var shadows: bool = false
 	if _current_preset == 1:
 		grass_dist = 45.0
 		tree_dist = 190.0
 	elif _current_preset == 2:
 		grass_dist = 65.0
 		tree_dist = 240.0
-		shadows = true
 
 	var vp: Viewport = get_viewport()
 	if vp != null:
@@ -1028,15 +1230,17 @@ func apply_graphics_preset(preset_index: int) -> void:
 	for t: MultiMeshInstance3D in _tree_chunks:
 		if is_instance_valid(t):
 			t.visibility_range_end = tree_dist
+	if is_instance_valid(_campfire_sparks):
+		_campfire_sparks.amount = 12 if _current_preset == 0 else 24
 	if _sun != null:
-		_sun.shadow_enabled = shadows
+		_sun.shadow_enabled = false # Mobil FPS için gölgeler her ayarda kapalı
 
 
 func _build_camera() -> void:
 	var cam := Camera3D.new()
-	cam.position = Vector3(22, 16, 30)
 	cam.fov = 58.0
 	cam.far = 420.0
-	cam.look_at(Vector3(0, 2, 0), Vector3.UP)
-	cam.current = true
 	_world_root.add_child(cam)
+	cam.look_at_from_position(Vector3(22, 16, 30), Vector3(0, 2, 0), Vector3.UP)
+	cam.current = true
+```

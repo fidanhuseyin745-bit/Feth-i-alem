@@ -2,7 +2,8 @@ extends CharacterBody3D
 
 ## ÖTÜKEN: Kök Börü — Mete Han 3D Oyuncu Kontrolcüsü
 ## Godot 4.3+ / Statik tipli GDScript / Multi-touch + klavye uyumlu
-## Harici .glb/.png/.wav kullanmadan temel 3D şekiller ve StandardMaterial3D ile oluşur.
+## Harici .glb/.png/.wav kullanmadan çok parçalı low-poly şekiller,
+## CPUParticles3D ve StandardMaterial3D ile oluşturulur.
 
 signal stats_changed(health: float, max_health: float, stamina: float, max_stamina: float, kut: int)
 signal mount_state_changed(is_mounted: bool)
@@ -54,6 +55,9 @@ var _combo_reset_timer: float = 0.0
 var _attack_cooldown_timer: float = 0.0
 var _arrow_cooldown_timer: float = 0.0
 var _yada_cooldown_timer: float = 0.0
+var _slash_fx_timer: float = 0.0
+var _shake_intensity: float = 0.0
+var _cape_sway_time: float = 0.0
 
 var _camera_yaw: float = 0.0
 var _camera_pitch: float = -0.32
@@ -67,6 +71,10 @@ var _visual_root: Node3D
 var _tulpar_root: Node3D
 var _shield_mesh: MeshInstance3D
 var _sword_mesh: MeshInstance3D
+var _slash_arc: MeshInstance3D
+var _cape_mesh: MeshInstance3D
+var _dust_particles: CPUParticles3D
+var _storm_particles: CPUParticles3D
 var _camera_pivot: Node3D
 var _camera: Camera3D
 var _game_data: Node
@@ -78,6 +86,7 @@ func _ready() -> void:
 	stamina = max_stamina
 	_resolve_game_data()
 	_build_collision_and_visuals()
+	_build_vfx()
 	_build_camera_rig()
 	_sync_kut_from_game_data()
 	stats_changed.emit(health, max_health, stamina, max_stamina, kut)
@@ -122,72 +131,149 @@ func _build_collision_and_visuals() -> void:
 	_visual_root.name = "MeteHanModel"
 	add_child(_visual_root)
 
-	var armor_mat := _make_material(Color(0.28, 0.30, 0.34), 0.55, 0.55)
-	var robe_mat := _make_material(Color(0.58, 0.16, 0.14), 0.88, 0.0)
+	var armor_mat := _make_material(Color(0.24, 0.27, 0.32), 0.48, 0.65)
+	var gold_mat := _make_material(Color(0.84, 0.66, 0.28), 0.35, 0.82)
+	var robe_mat := _make_material(Color(0.60, 0.14, 0.13), 0.86, 0.0)
 	var skin_mat := _make_material(Color(0.76, 0.59, 0.44), 0.85, 0.0)
-	var sword_mat := _make_material(Color(0.90, 0.94, 1.0), 0.25, 0.85, Color(0.55, 0.80, 1.0), 0.7)
-	var shield_mat := _make_material(Color(0.45, 0.30, 0.16), 0.75, 0.25)
+	var fur_mat := _make_material(Color(0.32, 0.24, 0.18), 0.96, 0.0)
+	var sword_mat := _make_material(Color(0.92, 0.96, 1.0), 0.20, 0.90, Color(0.55, 0.82, 1.0), 1.2)
+	var shield_mat := _make_material(Color(0.45, 0.28, 0.14), 0.72, 0.30)
 
-	# Gövde
+	# Gövde zırhı
 	var torso_mesh := CylinderMesh.new()
-	torso_mesh.top_radius = 0.32
-	torso_mesh.bottom_radius = 0.38
-	torso_mesh.height = 1.05
-	torso_mesh.radial_segments = 8
+	torso_mesh.top_radius = 0.34
+	torso_mesh.bottom_radius = 0.40
+	torso_mesh.height = 1.02
+	torso_mesh.radial_segments = 10
 	var torso := MeshInstance3D.new()
 	torso.mesh = torso_mesh
-	torso.position = Vector3(0.0, 1.05, 0.0)
+	torso.position = Vector3(0.0, 1.04, 0.0)
 	torso.material_override = armor_mat
 	_visual_root.add_child(torso)
 
+	# Altın kemer
+	var belt_mesh := CylinderMesh.new()
+	belt_mesh.top_radius = 0.41
+	belt_mesh.bottom_radius = 0.41
+	belt_mesh.height = 0.14
+	belt_mesh.radial_segments = 10
+	var belt := MeshInstance3D.new()
+	belt.mesh = belt_mesh
+	belt.position = Vector3(0.0, 0.72, 0.0)
+	belt.material_override = gold_mat
+	_visual_root.add_child(belt)
+
+	# Omuzluklar
+	for side: float in [-1.0, 1.0]:
+		var pauldron_mesh := SphereMesh.new()
+		pauldron_mesh.radius = 0.20
+		pauldron_mesh.height = 0.26
+		pauldron_mesh.radial_segments = 8
+		pauldron_mesh.rings = 4
+		var pauldron := MeshInstance3D.new()
+		pauldron.mesh = pauldron_mesh
+		pauldron.position = Vector3(side * 0.42, 1.44, 0.0)
+		pauldron.material_override = armor_mat
+		_visual_root.add_child(pauldron)
+
 	# Kaftan etek
 	var skirt_mesh := CylinderMesh.new()
-	skirt_mesh.top_radius = 0.38
-	skirt_mesh.bottom_radius = 0.46
-	skirt_mesh.height = 0.55
-	skirt_mesh.radial_segments = 8
+	skirt_mesh.top_radius = 0.39
+	skirt_mesh.bottom_radius = 0.48
+	skirt_mesh.height = 0.56
+	skirt_mesh.radial_segments = 10
 	var skirt := MeshInstance3D.new()
 	skirt.mesh = skirt_mesh
-	skirt.position = Vector3(0.0, 0.42, 0.0)
+	skirt.position = Vector3(0.0, 0.40, 0.0)
 	skirt.material_override = robe_mat
 	_visual_root.add_child(skirt)
 
-	# Baş ve börk
+	# Pelerin
+	var cape_mesh := BoxMesh.new()
+	cape_mesh.size = Vector3(0.76, 1.15, 0.07)
+	_cape_mesh = MeshInstance3D.new()
+	_cape_mesh.name = "Pelerin"
+	_cape_mesh.mesh = cape_mesh
+	_cape_mesh.position = Vector3(0.0, 1.02, 0.38)
+	_cape_mesh.rotation_degrees = Vector3(12.0, 0.0, 0.0)
+	_cape_mesh.material_override = robe_mat
+	_visual_root.add_child(_cape_mesh)
+
+	# Baş ve börk/miğfer
 	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.24
-	head_mesh.height = 0.48
+	head_mesh.radius = 0.23
+	head_mesh.height = 0.46
 	head_mesh.radial_segments = 8
 	head_mesh.rings = 5
 	var head := MeshInstance3D.new()
 	head.mesh = head_mesh
-	head.position = Vector3(0.0, 1.78, 0.0)
+	head.position = Vector3(0.0, 1.76, 0.0)
 	head.material_override = skin_mat
 	_visual_root.add_child(head)
 
-	# Akkılıç
+	var brim_mesh := CylinderMesh.new()
+	brim_mesh.top_radius = 0.29
+	brim_mesh.bottom_radius = 0.31
+	brim_mesh.height = 0.16
+	brim_mesh.radial_segments = 10
+	var brim := MeshInstance3D.new()
+	brim.mesh = brim_mesh
+	brim.position = Vector3(0.0, 1.94, 0.0)
+	brim.material_override = fur_mat
+	_visual_root.add_child(brim)
+
+	var helm_mesh := CylinderMesh.new()
+	helm_mesh.top_radius = 0.05
+	helm_mesh.bottom_radius = 0.22
+	helm_mesh.height = 0.28
+	helm_mesh.radial_segments = 8
+	var helm := MeshInstance3D.new()
+	helm.mesh = helm_mesh
+	helm.position = Vector3(0.0, 2.12, 0.0)
+	helm.material_override = gold_mat
+	_visual_root.add_child(helm)
+
+	# Akkılıç + kabza/koruma
 	var sword_mesh := BoxMesh.new()
-	sword_mesh.size = Vector3(0.09, 1.25, 0.18)
+	sword_mesh.size = Vector3(0.08, 1.32, 0.16)
 	_sword_mesh = MeshInstance3D.new()
 	_sword_mesh.name = "Akkilic"
 	_sword_mesh.mesh = sword_mesh
-	_sword_mesh.position = Vector3(0.55, 1.15, -0.35)
+	_sword_mesh.position = Vector3(0.56, 1.18, -0.35)
 	_sword_mesh.rotation_degrees = Vector3(-18.0, 0.0, -10.0)
 	_sword_mesh.material_override = sword_mat
 	_visual_root.add_child(_sword_mesh)
 
-	# Kalkan
+	var guard_mesh := BoxMesh.new()
+	guard_mesh.size = Vector3(0.32, 0.07, 0.10)
+	var guard := MeshInstance3D.new()
+	guard.mesh = guard_mesh
+	guard.position = Vector3(0.0, -0.58, 0.0)
+	guard.material_override = gold_mat
+	_sword_mesh.add_child(guard)
+
+	# Kalkan + göbek
 	var shield_mesh := CylinderMesh.new()
-	shield_mesh.top_radius = 0.42
-	shield_mesh.bottom_radius = 0.42
+	shield_mesh.top_radius = 0.44
+	shield_mesh.bottom_radius = 0.44
 	shield_mesh.height = 0.08
-	shield_mesh.radial_segments = 10
+	shield_mesh.radial_segments = 12
 	_shield_mesh = MeshInstance3D.new()
 	_shield_mesh.name = "Kalkan"
 	_shield_mesh.mesh = shield_mesh
-	_shield_mesh.position = Vector3(-0.52, 1.12, -0.25)
+	_shield_mesh.position = Vector3(-0.54, 1.12, -0.25)
 	_shield_mesh.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 	_shield_mesh.material_override = shield_mat
 	_visual_root.add_child(_shield_mesh)
+
+	var boss_mesh := SphereMesh.new()
+	boss_mesh.radius = 0.12
+	boss_mesh.height = 0.14
+	var boss := MeshInstance3D.new()
+	boss.mesh = boss_mesh
+	boss.position = Vector3(0.0, 0.06, 0.0)
+	boss.material_override = gold_mat
+	_shield_mesh.add_child(boss)
 
 	# Tulpar (at) modeli
 	_tulpar_root = Node3D.new()
@@ -195,25 +281,52 @@ func _build_collision_and_visuals() -> void:
 	_tulpar_root.visible = false
 	add_child(_tulpar_root)
 
-	var horse_mat := _make_material(Color(0.36, 0.22, 0.12), 0.9, 0.0)
+	var horse_mat := _make_material(Color(0.38, 0.23, 0.13), 0.88, 0.0)
 	var mane_mat := _make_material(Color(0.14, 0.10, 0.08), 0.95, 0.0)
+	var saddle_mat := _make_material(Color(0.55, 0.18, 0.14), 0.82, 0.05)
 
 	var body_mesh := BoxMesh.new()
-	body_mesh.size = Vector3(0.85, 0.72, 2.05)
+	body_mesh.size = Vector3(0.86, 0.74, 2.10)
 	var horse_body := MeshInstance3D.new()
 	horse_body.mesh = body_mesh
 	horse_body.position = Vector3(0.0, 0.95, 0.0)
 	horse_body.material_override = horse_mat
 	_tulpar_root.add_child(horse_body)
 
+	var saddle_mesh := BoxMesh.new()
+	saddle_mesh.size = Vector3(0.92, 0.18, 0.78)
+	var saddle := MeshInstance3D.new()
+	saddle.mesh = saddle_mesh
+	saddle.position = Vector3(0.0, 1.38, 0.0)
+	saddle.material_override = saddle_mat
+	_tulpar_root.add_child(saddle)
+
 	var neck_mesh := BoxMesh.new()
-	neck_mesh.size = Vector3(0.42, 0.75, 0.45)
+	neck_mesh.size = Vector3(0.42, 0.82, 0.48)
 	var horse_neck := MeshInstance3D.new()
 	horse_neck.mesh = neck_mesh
-	horse_neck.position = Vector3(0.0, 1.42, -0.95)
+	horse_neck.position = Vector3(0.0, 1.46, -0.96)
 	horse_neck.rotation_degrees = Vector3(28.0, 0.0, 0.0)
 	horse_neck.material_override = mane_mat
 	_tulpar_root.add_child(horse_neck)
+
+	var horse_head_mesh := BoxMesh.new()
+	horse_head_mesh.size = Vector3(0.32, 0.30, 0.62)
+	var horse_head := MeshInstance3D.new()
+	horse_head.mesh = horse_head_mesh
+	horse_head.position = Vector3(0.0, 1.82, -1.28)
+	horse_head.rotation_degrees = Vector3(14.0, 0.0, 0.0)
+	horse_head.material_override = horse_mat
+	_tulpar_root.add_child(horse_head)
+
+	var tail_mesh := BoxMesh.new()
+	tail_mesh.size = Vector3(0.18, 0.72, 0.22)
+	var tail := MeshInstance3D.new()
+	tail.mesh = tail_mesh
+	tail.position = Vector3(0.0, 0.90, 1.16)
+	tail.rotation_degrees = Vector3(-18.0, 0.0, 0.0)
+	tail.material_override = mane_mat
+	_tulpar_root.add_child(tail)
 
 	var leg_offsets: Array[Vector3] = [
 		Vector3(-0.28, 0.35, -0.75),
@@ -223,15 +336,75 @@ func _build_collision_and_visuals() -> void:
 	]
 	for leg_pos: Vector3 in leg_offsets:
 		var leg_mesh := CylinderMesh.new()
-		leg_mesh.top_radius = 0.09
+		leg_mesh.top_radius = 0.10
 		leg_mesh.bottom_radius = 0.07
-		leg_mesh.height = 0.7
+		leg_mesh.height = 0.72
 		leg_mesh.radial_segments = 6
 		var leg := MeshInstance3D.new()
 		leg.mesh = leg_mesh
 		leg.position = leg_pos
 		leg.material_override = horse_mat
 		_tulpar_root.add_child(leg)
+
+
+func _build_vfx() -> void:
+	# Akkılıç savurma izi
+	var slash_mesh := BoxMesh.new()
+	slash_mesh.size = Vector3(2.4, 0.08, 0.65)
+	_slash_arc = MeshInstance3D.new()
+	_slash_arc.name = "AkkilicSlashFX"
+	_slash_arc.mesh = slash_mesh
+	_slash_arc.position = Vector3(0.0, 1.15, -1.55)
+	_slash_arc.visible = false
+	_slash_arc.material_override = _make_material(Color(0.65, 0.90, 1.0), 0.15, 0.0, Color(0.45, 0.82, 1.0), 3.0)
+	_visual_root.add_child(_slash_arc)
+
+	# Koşu toz parçacıkları
+	_dust_particles = CPUParticles3D.new()
+	_dust_particles.name = "FootstepDust"
+	_dust_particles.position = Vector3(0.0, 0.15, 0.4)
+	_dust_particles.emitting = false
+	_dust_particles.amount = 14
+	_dust_particles.lifetime = 0.65
+	_dust_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_dust_particles.emission_sphere_radius = 0.35
+	_dust_particles.direction = Vector3(0.0, 0.6, 1.0)
+	_dust_particles.spread = 35.0
+	_dust_particles.initial_velocity_min = 0.8
+	_dust_particles.initial_velocity_max = 2.0
+	_dust_particles.gravity = Vector3(0.0, -1.2, 0.0)
+	_dust_particles.scale_amount_min = 0.08
+	_dust_particles.scale_amount_max = 0.22
+	var dust_mesh := SphereMesh.new()
+	dust_mesh.radius = 0.5
+	dust_mesh.height = 1.0
+	_dust_particles.mesh = dust_mesh
+	_dust_particles.material_override = _make_material(Color(0.76, 0.66, 0.48), 0.95, 0.0)
+	add_child(_dust_particles)
+
+	# Yada Taşı fırtına parçacıkları
+	_storm_particles = CPUParticles3D.new()
+	_storm_particles.name = "YadaStormFX"
+	_storm_particles.position = Vector3(0.0, 5.5, 0.0)
+	_storm_particles.emitting = false
+	_storm_particles.one_shot = true
+	_storm_particles.explosiveness = 0.65
+	_storm_particles.amount = 48
+	_storm_particles.lifetime = 1.4
+	_storm_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_storm_particles.emission_sphere_radius = 5.5
+	_storm_particles.direction = Vector3(0.0, -1.0, 0.0)
+	_storm_particles.spread = 28.0
+	_storm_particles.initial_velocity_min = 6.0
+	_storm_particles.initial_velocity_max = 12.0
+	_storm_particles.gravity = Vector3(0.0, -9.8, 0.0)
+	_storm_particles.scale_amount_min = 0.12
+	_storm_particles.scale_amount_max = 0.30
+	var storm_mesh := BoxMesh.new()
+	storm_mesh.size = Vector3(0.22, 0.95, 0.22)
+	_storm_particles.mesh = storm_mesh
+	_storm_particles.material_override = _make_material(Color(0.78, 0.92, 1.0), 0.2, 0.0, Color(0.42, 0.78, 1.0), 3.2)
+	add_child(_storm_particles)
 
 
 func _build_camera_rig() -> void:
@@ -307,6 +480,12 @@ func _update_timers(delta: float) -> void:
 		_combo_reset_timer = maxf(0.0, _combo_reset_timer - delta)
 		if _combo_reset_timer == 0.0:
 			_combo_step = 0
+	if _slash_fx_timer > 0.0:
+		_slash_fx_timer = maxf(0.0, _slash_fx_timer - delta)
+		if _slash_fx_timer == 0.0 and _slash_arc != null:
+			_slash_arc.visible = false
+	if _shake_intensity > 0.0:
+		_shake_intensity = maxf(0.0, _shake_intensity - delta * 2.2)
 
 
 func _update_blocking(delta: float) -> void:
@@ -347,15 +526,22 @@ func _update_movement(delta: float) -> void:
 	if is_blocking:
 		current_speed *= 0.55
 
-	if move_dir.length_squared() > 0.01:
+	var is_moving: bool = move_dir.length_squared() > 0.01
+	if is_moving:
 		velocity.x = move_dir.x * current_speed
 		velocity.z = move_dir.z * current_speed
 		var target_yaw: float = atan2(-move_dir.x, -move_dir.z)
 		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, target_yaw, minf(1.0, turn_speed * delta))
 		_tulpar_root.rotation.y = _visual_root.rotation.y
+		_cape_sway_time += delta * (10.0 if is_mounted else 6.0)
+		_cape_mesh.rotation_degrees.x = 18.0 + sin(_cape_sway_time) * 10.0
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, current_speed * 6.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, current_speed * 6.0 * delta)
+		_cape_mesh.rotation_degrees.x = lerpf(_cape_mesh.rotation_degrees.x, 10.0, minf(1.0, delta * 5.0))
+
+	if _dust_particles != null:
+		_dust_particles.emitting = is_moving and is_on_floor()
 
 	move_and_slide()
 
@@ -364,7 +550,16 @@ func _update_camera(_delta: float) -> void:
 	if _camera_pivot == null or _camera == null:
 		return
 	_camera_pivot.rotation = Vector3(_camera_pitch, _camera_yaw, 0.0)
-	_camera.position = Vector3(0.0, 0.0, camera_distance + (2.5 if is_mounted else 0.0))
+	var shake_offset := Vector3(
+		sin(Time.get_ticks_msec() * 0.07) * _shake_intensity,
+		cos(Time.get_ticks_msec() * 0.09) * _shake_intensity,
+		0.0
+	)
+	_camera.position = Vector3(0.0, 0.0, camera_distance + (2.5 if is_mounted else 0.0)) + shake_offset
+
+
+func add_camera_shake(amount: float) -> void:
+	_shake_intensity = maxf(_shake_intensity, clampf(amount, 0.0, 0.45))
 
 
 func toggle_mount() -> void:
@@ -378,7 +573,7 @@ func set_blocking(active: bool) -> void:
 	if is_blocking == active:
 		return
 	is_blocking = active
-	_shield_mesh.position = Vector3(0.0, 1.18, -0.62) if active else Vector3(-0.52, 1.12, -0.25)
+	_shield_mesh.position = Vector3(0.0, 1.18, -0.62) if active else Vector3(-0.54, 1.12, -0.25)
 	block_state_changed.emit(is_blocking)
 
 
@@ -397,6 +592,11 @@ func perform_akkilic_attack() -> bool:
 	var total_damage: int = base_dmg + combo_bonus
 
 	_sword_mesh.rotation_degrees = Vector3(-55.0 + float(_combo_step) * 14.0, 18.0, -25.0)
+	if _slash_arc != null:
+		_slash_arc.visible = true
+		_slash_arc.rotation_degrees = Vector3(0.0, float(_combo_step - 2) * 18.0, float(_combo_step) * 12.0)
+		_slash_fx_timer = 0.16
+	add_camera_shake(0.10 + float(_combo_step) * 0.03)
 	_apply_melee_damage(total_damage)
 	akkilic_attack_performed.emit(_combo_step, total_damage)
 	stats_changed.emit(health, max_health, stamina, max_stamina, kut)
@@ -441,6 +641,7 @@ func fire_islikli_ok() -> bool:
 	else:
 		alp_rally_requested.emit(null, origin + direction * 12.0)
 
+	add_camera_shake(0.08)
 	islikli_ok_fired.emit(target, origin, direction)
 	stats_changed.emit(health, max_health, stamina, max_stamina, kut)
 	return true
@@ -455,6 +656,11 @@ func activate_yada_storm() -> bool:
 			return false
 
 	_yada_cooldown_timer = YADA_STORM_COOLDOWN
+	if _storm_particles != null:
+		_storm_particles.restart()
+		_storm_particles.emitting = true
+	add_camera_shake(0.32)
+
 	var enemies: Array[Node] = get_tree().get_nodes_in_group("enemies")
 	for enemy_node: Node in enemies:
 		if not (enemy_node is Node3D):
@@ -474,6 +680,7 @@ func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
 	var final_damage: float = amount * (BLOCK_DAMAGE_MULTIPLIER if is_blocking else 1.0)
 	health = maxf(0.0, health - final_damage)
 	velocity += knockback
+	add_camera_shake(0.18 if is_blocking else 0.28)
 	stats_changed.emit(health, max_health, stamina, max_stamina, kut)
 	if health <= 0.0:
 		player_defeated.emit()

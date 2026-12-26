@@ -12,12 +12,6 @@ transform = Transform3D(0.743145, -0.313432, 0.591383, 0, 0.882948, 0.469472, -0
 light_color = Color(0.96, 0.82, 0.62, 1)
 light_energy = 1.25
 
-[node name="FallbackCamera" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.965926, 0.258819, 0, -0.258819, 0.965926, 0, 5.5, 24)
-current = false
-near = 0.2
-far = 420.0
-
 [node name="BozkirBootstrap" type="Node3D" parent="."]
 script = ExtResource("1_bozkir")
 create_preview_camera = false
@@ -27,6 +21,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 16)
 script = ExtResource("2_metehan")
 camera_distance = 6.0
 camera_height = 3.0
+
+[node name="PlayerCamera" type="Camera3D" parent="MeteHan"]
+transform = Transform3D(1, 0, 0, 0, 0.939693, 0.34202, 0, -0.34202, 0.939693, 0, 3.0, 6.0)
+current = true
+near = 0.2
+far = 420.0
+fov = 58.0
 
 [node name="DostAlpBirligi" type="Node3D" parent="."]
 

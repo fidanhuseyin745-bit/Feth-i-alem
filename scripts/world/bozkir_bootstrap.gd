@@ -764,7 +764,7 @@ func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col:
 	roof_m.top_radius = 0.88
 	roof_m.bottom_radius = 4.18
 	roof_m.height = 1.95
-	roof_m.radial_segments = 16
+	roof_m.radial_segments = 20
 	var roof := MeshInstance3D.new()
 	roof.mesh = roof_m
 	roof.position = Vector3(0.0, 3.25, 0.0)
@@ -772,12 +772,37 @@ func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col:
 	roof.material_override = roof_mat
 	root.add_child(roof)
 
+	# Cati etegi sacak kemeri
+	var eave_m := CylinderMesh.new()
+	eave_m.top_radius = 4.21
+	eave_m.bottom_radius = 4.24
+	eave_m.height = 0.14
+	eave_m.radial_segments = 20
+	var eave := MeshInstance3D.new()
+	eave.mesh = eave_m
+	eave.position = Vector3(0.0, 2.30, 0.0)
+	eave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	eave.material_override = trim_red_mat if _is_main else wood_mat
+	root.add_child(eave)
+	if _is_main:
+		var eave_gold_m := CylinderMesh.new()
+		eave_gold_m.top_radius = 4.26
+		eave_gold_m.bottom_radius = 4.26
+		eave_gold_m.height = 0.05
+		eave_gold_m.radial_segments = 20
+		var eave_gold := MeshInstance3D.new()
+		eave_gold.mesh = eave_gold_m
+		eave_gold.position = Vector3(0.0, 2.24, 0.0)
+		eave_gold.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		eave_gold.material_override = trim_gold_mat
+		root.add_child(eave_gold)
+
 	# Tepe tündük halkası (ahşap taç)
 	var tunduk_m := CylinderMesh.new()
 	tunduk_m.top_radius = 0.96
 	tunduk_m.bottom_radius = 1.02
 	tunduk_m.height = 0.28
-	tunduk_m.radial_segments = 12
+	tunduk_m.radial_segments = 20
 	var tunduk := MeshInstance3D.new()
 	tunduk.mesh = tunduk_m
 	tunduk.position = Vector3(0.0, 4.26, 0.0)
@@ -789,13 +814,44 @@ func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col:
 	tunduk_in_m.top_radius = 0.72
 	tunduk_in_m.bottom_radius = 0.72
 	tunduk_in_m.height = 0.30
-	tunduk_in_m.radial_segments = 10
+	tunduk_in_m.radial_segments = 16
 	var tunduk_in := MeshInstance3D.new()
 	tunduk_in.mesh = tunduk_in_m
-	tunduk_in.position = Vector3(0.0, 4.28, 0.0)
+	tunduk_in.position = Vector3(0.0, 4.24, 0.0)
 	tunduk_in.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	tunduk_in.material_override = trim_gold_mat if _is_main else wood_mat
+	tunduk_in.material_override = _get_mat("yurt_smoke_hole", Color(0.11, 0.08, 0.06))
 	root.add_child(tunduk_in)
+
+	# Tunduk ust cemberi ve capraz sangirak citalari
+	var tunduk_rim_m := CylinderMesh.new()
+	tunduk_rim_m.top_radius = 1.04
+	tunduk_rim_m.bottom_radius = 1.06
+	tunduk_rim_m.height = 0.08
+	tunduk_rim_m.radial_segments = 20
+	var tunduk_rim := MeshInstance3D.new()
+	tunduk_rim.mesh = tunduk_rim_m
+	tunduk_rim.position = Vector3(0.0, 4.40, 0.0)
+	tunduk_rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tunduk_rim.material_override = trim_gold_mat if _is_main else wood_mat
+	root.add_child(tunduk_rim)
+	for bar_off: float in [-0.30, 0.0, 0.30]:
+		var bar_len: float = 1.80 if is_zero_approx(bar_off) else 1.54
+		var bar_x_m := BoxMesh.new()
+		bar_x_m.size = Vector3(bar_len, 0.08, 0.07)
+		var bar_x := MeshInstance3D.new()
+		bar_x.mesh = bar_x_m
+		bar_x.position = Vector3(0.0, 4.41, bar_off)
+		bar_x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bar_x.material_override = trim_gold_mat if _is_main else wood_mat
+		root.add_child(bar_x)
+		var bar_z_m := BoxMesh.new()
+		bar_z_m.size = Vector3(0.07, 0.08, bar_len)
+		var bar_z := MeshInstance3D.new()
+		bar_z.mesh = bar_z_m
+		bar_z.position = Vector3(bar_off, 4.43, 0.0)
+		bar_z.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bar_z.material_override = trim_gold_mat if _is_main else wood_mat
+		root.add_child(bar_z)
 
 	# Ana otağ için ahşap çatı kirişleri + duvar direkleri
 	if _is_main:
@@ -811,15 +867,38 @@ func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col:
 			rib.material_override = wood_mat
 			root.add_child(rib)
 
-			var post_m := BoxMesh.new()
-			post_m.size = Vector3(0.18, 2.32, 0.18)
-			var post := MeshInstance3D.new()
-			post.mesh = post_m
-			post.position = Vector3(sin(ang) * 3.82, 1.16, cos(ang) * 3.82)
-			post.rotation.y = ang
-			post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			post.material_override = wood_mat
-			root.add_child(post)
+			if rib_i != 0:
+				var post_m := BoxMesh.new()
+				post_m.size = Vector3(0.18, 2.32, 0.18)
+				var post := MeshInstance3D.new()
+				post.mesh = post_m
+				post.position = Vector3(sin(ang) * 3.82, 1.16, cos(ang) * 3.82)
+				post.rotation.y = ang
+				post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				post.material_override = wood_mat
+				root.add_child(post)
+	else:
+		for rib_s_i: int in range(6):
+			var s_ang: float = (TAU / 6.0) * float(rib_s_i)
+			var s_rib_m := BoxMesh.new()
+			s_rib_m.size = Vector3(0.08, 0.08, 3.82)
+			var s_rib := MeshInstance3D.new()
+			s_rib.mesh = s_rib_m
+			s_rib.position = Vector3(sin(s_ang) * 2.48, 3.25, cos(s_ang) * 2.48)
+			s_rib.rotation = Vector3(0.54, s_ang, 0.0)
+			s_rib.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			s_rib.material_override = wood_mat
+			root.add_child(s_rib)
+			if rib_s_i != 0:
+				var s_post_m := BoxMesh.new()
+				s_post_m.size = Vector3(0.14, 2.30, 0.14)
+				var s_post := MeshInstance3D.new()
+				s_post.mesh = s_post_m
+				s_post.position = Vector3(sin(s_ang) * 3.80, 1.15, cos(s_ang) * 3.80)
+				s_post.rotation.y = s_ang
+				s_post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				s_post.material_override = wood_mat
+				root.add_child(s_post)
 
 	# Oymalı ahşap kapı + söve + üst rulo keçe + altın kapı halkaları
 	var door_m := BoxMesh.new()

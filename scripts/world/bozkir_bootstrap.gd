@@ -657,17 +657,44 @@ func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col:
 	root.scale = Vector3.ONE * scale_f
 
 	var wall_mat := _get_mat("felt_wall", Color(0.90, 0.86, 0.78), Color(0, 0, 0), 0.0, "res://assets/textures/felt_color.jpg")
+	var _wm := wall_mat as StandardMaterial3D
+	if _wm != null:
+		_wm.uv1_scale = Vector3(5.0, 1.2, 1.0)
+		_wm.roughness = 0.94
+		if ResourceLoader.exists("res://assets/textures/felt_normal.png"):
+			_wm.normal_enabled = true
+			_wm.normal_texture = load("res://assets/textures/felt_normal.png") as Texture2D
+			_wm.normal_scale = 0.7
 	var wood_mat := _get_mat("dark_oak", Color(0.52, 0.36, 0.24), Color(0, 0, 0), 0.0, "res://assets/textures/wood_color.jpg")
+	var _wood_m := wood_mat as StandardMaterial3D
+	if _wood_m != null:
+		_wood_m.uv1_scale = Vector3(2.5, 1.2, 1.0)
+		if ResourceLoader.exists("res://assets/textures/wood_normal.png"):
+			_wood_m.normal_enabled = true
+			_wood_m.normal_texture = load("res://assets/textures/wood_normal.png") as Texture2D
+			_wood_m.normal_scale = 0.85
 	var trim_red_mat := _get_mat("yurt_trim_red", Color(0.68, 0.14, 0.12))
 	var trim_gold_mat := _get_mat("yurt_trim_gold", Color(0.84, 0.66, 0.24))
-	var roof_mat := _get_mat(roof_color_key, roof_col)
+	var _gm := trim_gold_mat as StandardMaterial3D
+	if _gm != null:
+		_gm.metallic = 0.65
+		_gm.roughness = 0.36
+	var roof_mat := _get_mat(roof_color_key, roof_col, Color(0, 0, 0), 0.0, "res://assets/textures/felt_color.jpg")
+	var _rm := roof_mat as StandardMaterial3D
+	if _rm != null:
+		_rm.uv1_scale = Vector3(4.0, 2.0, 1.0)
+		_rm.roughness = 0.92
+		if ResourceLoader.exists("res://assets/textures/felt_normal.png"):
+			_rm.normal_enabled = true
+			_rm.normal_texture = load("res://assets/textures/felt_normal.png") as Texture2D
+			_rm.normal_scale = 0.65
 
 	# Ana keçe duvar
 	var wall_m := CylinderMesh.new()
 	wall_m.top_radius = 3.6
 	wall_m.bottom_radius = 3.9
 	wall_m.height = 2.3
-	wall_m.radial_segments = 16
+	wall_m.radial_segments = 20
 	var wall := MeshInstance3D.new()
 	wall.mesh = wall_m
 	wall.position = Vector3(0.0, 1.15, 0.0)
@@ -675,12 +702,30 @@ func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col:
 	wall.material_override = wall_mat
 	root.add_child(wall)
 
+	# Tas temel kaidesi (egimli zeminde havada kalmayi onler)
+	var plinth_m := CylinderMesh.new()
+	plinth_m.top_radius = 4.02
+	plinth_m.bottom_radius = 4.48
+	plinth_m.height = 0.86
+	plinth_m.radial_segments = 20
+	var plinth := MeshInstance3D.new()
+	plinth.mesh = plinth_m
+	plinth.position = Vector3(0.0, -0.32, 0.0)
+	plinth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var plinth_mat := _get_mat("yurt_plinth", Color(0.54, 0.48, 0.40), Color(0, 0, 0), 0.0, "res://assets/textures/rock_color.jpg")
+	var _pm := plinth_mat as StandardMaterial3D
+	if _pm != null:
+		_pm.uv1_scale = Vector3(6.0, 1.0, 1.0)
+		_pm.roughness = 0.95
+	plinth.material_override = plinth_mat
+	root.add_child(plinth)
+
 	# Kızıl-altın işlemeli orta kuşak
 	var red_band_m := CylinderMesh.new()
 	red_band_m.top_radius = 3.74
 	red_band_m.bottom_radius = 3.78
 	red_band_m.height = 0.42
-	red_band_m.radial_segments = 16
+	red_band_m.radial_segments = 20
 	var red_band := MeshInstance3D.new()
 	red_band.mesh = red_band_m
 	red_band.position = Vector3(0.0, 1.55, 0.0)
@@ -693,7 +738,7 @@ func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col:
 		gold_m.top_radius = 3.77
 		gold_m.bottom_radius = 3.77
 		gold_m.height = 0.06
-		gold_m.radial_segments = 16
+		gold_m.radial_segments = 20
 		var gold_b := MeshInstance3D.new()
 		gold_b.mesh = gold_m
 		gold_b.position = Vector3(0.0, gy_off, 0.0)
@@ -706,7 +751,7 @@ func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col:
 	top_band_m.top_radius = 3.68
 	top_band_m.bottom_radius = 3.68
 	top_band_m.height = 0.18
-	top_band_m.radial_segments = 16
+	top_band_m.radial_segments = 20
 	var top_band := MeshInstance3D.new()
 	top_band.mesh = top_band_m
 	top_band.position = Vector3(0.0, 2.24, 0.0)
@@ -1261,7 +1306,11 @@ func _build_han_otagi() -> void:
 
 	# Tozlu toprak meydan yaması
 	var plaza_mat := _get_mat("plaza_dirt", Color(0.82, 0.74, 0.62), Color(0, 0, 0), 0.0, "res://assets/textures/dirt_color.jpg")
-	_add_mesh(han, _make_cylinder(20.0, 20.5, 0.08, 18), plaza_mat, Vector3(0.0, 0.05, 2.0))
+	var _plz_m := plaza_mat as StandardMaterial3D
+	if _plz_m != null:
+		_plz_m.uv1_scale = Vector3(5.0, 5.0, 1.0)
+		_plz_m.roughness = 0.96
+	_add_mesh(han, _make_cylinder(18.5, 22.8, 0.90, 24), plaza_mat, Vector3(0.0, -0.36, 2.0))
 
 	_build_campfire(han, Vector3(0.0, _camp_ground_y(0.0, 9.5), 9.5))
 	for side: float in [-1.0, 1.0]:

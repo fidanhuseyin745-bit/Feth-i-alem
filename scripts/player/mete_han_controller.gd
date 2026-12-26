@@ -484,6 +484,10 @@ func _build_vfx() -> void:
 
 
 func _build_camera_rig() -> void:
+	var existing_cam: Node = get_node_or_null("PlayerCamera")
+	if existing_cam != null:
+		existing_cam.queue_free()
+
 	_camera_pivot = Node3D.new()
 	_camera_pivot.name = "CameraPivot"
 	_camera_pivot.position = Vector3(0.0, camera_height, 0.0)

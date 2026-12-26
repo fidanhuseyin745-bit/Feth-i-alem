@@ -656,38 +656,26 @@ func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col:
 	root.position = Vector3(pos.x, get_terrain_height(pos.x, pos.z), pos.z)
 	root.scale = Vector3.ONE * scale_f
 
-	var wall_mat := _get_mat("felt_wall", Color(0.90, 0.86, 0.78), Color(0, 0, 0), 0.0, "res://assets/textures/felt_color.jpg")
+	var wall_mat := _get_mat("felt_wall_clean", Color(0.88, 0.82, 0.70))
 	var _wm := wall_mat as StandardMaterial3D
 	if _wm != null:
 		_wm.uv1_scale = Vector3(5.0, 1.2, 1.0)
 		_wm.roughness = 0.94
-		if ResourceLoader.exists("res://assets/textures/felt_normal.png"):
-			_wm.normal_enabled = true
-			_wm.normal_texture = load("res://assets/textures/felt_normal.png") as Texture2D
-			_wm.normal_scale = 0.7
-	var wood_mat := _get_mat("dark_oak", Color(0.52, 0.36, 0.24), Color(0, 0, 0), 0.0, "res://assets/textures/wood_color.jpg")
+	var wood_mat := _get_mat("dark_oak_clean", Color(0.36, 0.24, 0.15))
 	var _wood_m := wood_mat as StandardMaterial3D
 	if _wood_m != null:
 		_wood_m.uv1_scale = Vector3(2.5, 1.2, 1.0)
-		if ResourceLoader.exists("res://assets/textures/wood_normal.png"):
-			_wood_m.normal_enabled = true
-			_wood_m.normal_texture = load("res://assets/textures/wood_normal.png") as Texture2D
-			_wood_m.normal_scale = 0.85
 	var trim_red_mat := _get_mat("yurt_trim_red", Color(0.68, 0.14, 0.12))
 	var trim_gold_mat := _get_mat("yurt_trim_gold", Color(0.84, 0.66, 0.24))
 	var _gm := trim_gold_mat as StandardMaterial3D
 	if _gm != null:
 		_gm.metallic = 0.65
 		_gm.roughness = 0.36
-	var roof_mat := _get_mat(roof_color_key, roof_col, Color(0, 0, 0), 0.0, "res://assets/textures/felt_color.jpg")
+	var roof_mat := _get_mat(roof_color_key + "_clean", roof_col)
 	var _rm := roof_mat as StandardMaterial3D
 	if _rm != null:
 		_rm.uv1_scale = Vector3(4.0, 2.0, 1.0)
 		_rm.roughness = 0.92
-		if ResourceLoader.exists("res://assets/textures/felt_normal.png"):
-			_rm.normal_enabled = true
-			_rm.normal_texture = load("res://assets/textures/felt_normal.png") as Texture2D
-			_rm.normal_scale = 0.65
 
 	# Ana keçe duvar
 	var wall_m := CylinderMesh.new()
@@ -712,7 +700,7 @@ func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col:
 	plinth.mesh = plinth_m
 	plinth.position = Vector3(0.0, -0.32, 0.0)
 	plinth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var plinth_mat := _get_mat("yurt_plinth", Color(0.54, 0.48, 0.40), Color(0, 0, 0), 0.0, "res://assets/textures/rock_color.jpg")
+	var plinth_mat := _get_mat("yurt_plinth_clean", Color(0.49, 0.44, 0.36))
 	var _pm := plinth_mat as StandardMaterial3D
 	if _pm != null:
 		_pm.uv1_scale = Vector3(6.0, 1.0, 1.0)
@@ -1257,12 +1245,12 @@ func _build_fractal_trees(parent: Node3D) -> void:
 	st_leaf.generate_normals()
 	var wood_mesh: ArrayMesh = st_wood.commit()
 	var leaf_mesh: ArrayMesh = st_leaf.commit()
-	var wood_mat := _get_mat("fractal_bark", Color(0.32, 0.22, 0.14))
-	var leaf_mat := _get_mat("fractal_leaf", Color(0.24, 0.48, 0.18))
+	var wood_mat := _get_mat("fractal_bark_clean", Color(0.36, 0.24, 0.15))
+	var leaf_mat := _get_mat("fractal_leaf_clean", Color(0.32, 0.46, 0.22))
 	var xforms: Array[Transform3D] = []
 	for i in range(18):
 		var ang: float = rng.randf_range(0.0, TAU)
-		var rad: float = rng.randf_range(22.0, 125.0)
+		var rad: float = rng.randf_range(38.0, 98.0)
 		var tx: float = cos(ang) * rad
 		var tz: float = sin(ang) * rad
 		if get_road_distance(tx, tz) < 6.0 or is_river_zone(tx, tz):
@@ -1359,8 +1347,8 @@ func _build_emissive_and_particles(parent: Node3D) -> void:
 	var ember_mesh := SphereMesh.new()
 	ember_mesh.radius = 0.22
 	ember_mesh.height = 0.32
-	var ember_mat := _make_emissive_mat(Color(1.0, 0.46, 0.12), 2.6)
-	for ep in [Vector3(0.0, 0.38, 9.5), Vector3(-2.6, 2.35, 6.2), Vector3(2.6, 2.35, 6.2)]:
+	var ember_mat := _make_emissive_mat(Color(1.0, 0.48, 0.14), 1.6)
+	for ep in [Vector3(0.0, 0.24, 9.5)]:
 		var e := MeshInstance3D.new()
 		e.mesh = ember_mesh
 		e.material_override = ember_mat
@@ -1380,8 +1368,11 @@ func _build_emissive_and_particles(parent: Node3D) -> void:
 	sparks.initial_velocity_max = 3.2
 	sparks.scale_amount_min = 0.05
 	sparks.scale_amount_max = 0.11
-	var sm := BoxMesh.new()
-	sm.size = Vector3(0.12, 0.12, 0.12)
+	var sm := SphereMesh.new()
+	sm.radius = 0.045
+	sm.height = 0.09
+	sm.radial_segments = 4
+	sm.rings = 2
 	sm.material = _make_emissive_mat(Color(1.0, 0.62, 0.18), 3.0)
 	sparks.mesh = sm
 	parent.add_child(sparks)
@@ -1398,11 +1389,14 @@ func _build_emissive_and_particles(parent: Node3D) -> void:
 	dust.gravity = Vector3(0.0, 0.05, 0.0)
 	dust.initial_velocity_min = 0.4
 	dust.initial_velocity_max = 1.1
-	var dm := BoxMesh.new()
-	dm.size = Vector3(0.08, 0.08, 0.08)
+	var dm := SphereMesh.new()
+	dm.radius = 0.032
+	dm.height = 0.064
+	dm.radial_segments = 4
+	dm.rings = 2
 	var dmat := StandardMaterial3D.new()
 	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	dmat.albedo_color = Color(1.0, 0.90, 0.68, 0.55)
+	dmat.albedo_color = Color(1.0, 0.88, 0.64, 0.24)
 	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	dm.material = dmat
 	dust.mesh = dm
@@ -1451,12 +1445,12 @@ func _build_han_otagi() -> void:
 		han.add_child(_build_yurt(Vector3(cos(a) * 16.0, 0, sin(a) * 16.0), 0.72, "roof_beige", Color(0.55, 0.48, 0.38)))
 
 	# Tozlu toprak meydan yaması
-	var plaza_mat := _get_mat("plaza_dirt", Color(0.82, 0.74, 0.62), Color(0, 0, 0), 0.0, "res://assets/textures/dirt_color.jpg")
+	var plaza_mat := _get_mat("plaza_dirt_clean", Color(0.50, 0.42, 0.30))
 	var _plz_m := plaza_mat as StandardMaterial3D
 	if _plz_m != null:
 		_plz_m.uv1_scale = Vector3(5.0, 5.0, 1.0)
 		_plz_m.roughness = 0.96
-	_add_mesh(han, _make_cylinder(18.5, 22.8, 0.90, 24), plaza_mat, Vector3(0.0, -0.36, 2.0))
+	_add_mesh(han, _make_cylinder(15.5, 23.2, 0.90, 28), plaza_mat, Vector3(0.0, -0.43, 2.0))
 
 	_build_campfire(han, Vector3(0.0, _camp_ground_y(0.0, 9.5), 9.5))
 	for side: float in [-1.0, 1.0]:

@@ -942,7 +942,7 @@ func _build_camp_foliage_ring(parent: Node3D) -> void:
 	g_mesh.size = Vector3(0.55, 1.05, 0.25)
 	var g_mat: Material = _make_foliage_shader_material()
 	var g_xforms: Array[Transform3D] = []
-	for i: int in range(200):
+	for i: int in range(24):
 		var ang: float = rng.randf_range(0.0, TAU)
 		var rad: float = rng.randf_range(20.5, 72.0)
 		var gx: float = cos(ang) * rad
@@ -983,14 +983,14 @@ func _build_camp_foliage_ring(parent: Node3D) -> void:
 
 	# Instanced uzun bozkir basaklari (tek draw call)
 	var tuft_mesh := PrismMesh.new()
-	tuft_mesh.size = Vector3(0.22, 1.35, 0.12)
+	tuft_mesh.size = Vector3(0.32, 0.58, 0.16)
 	var tuft_mm := MultiMesh.new()
 	tuft_mm.transform_format = MultiMesh.TRANSFORM_3D
 	tuft_mm.use_colors = true
 	tuft_mm.mesh = tuft_mesh
 	var tuft_xforms: Array[Transform3D] = []
 	var tuft_colors: Array[Color] = []
-	for k: int in range(200):
+	for k: int in range(24):
 		var tang: float = rng.randf_range(0.0, TAU)
 		var trad: float = rng.randf_range(19.5, 78.0)
 		var tx: float = cos(tang) * trad
@@ -1069,9 +1069,9 @@ func _build_fractal_trees(parent: Node3D) -> void:
 	var wood_mat := _get_mat("fractal_bark", Color(0.32, 0.22, 0.14))
 	var leaf_mat := _get_mat("fractal_leaf", Color(0.24, 0.48, 0.18))
 	var xforms: Array[Transform3D] = []
-	for i in range(18):
+	for i in range(85):
 		var ang: float = rng.randf_range(0.0, TAU)
-		var rad: float = rng.randf_range(26.0, 68.0)
+		var rad: float = rng.randf_range(22.0, 125.0)
 		var tx: float = cos(ang) * rad
 		var tz: float = sin(ang) * rad
 		if get_road_distance(tx, tz) < 6.0 or is_river_zone(tx, tz):
@@ -1083,10 +1083,10 @@ func _build_fractal_trees(parent: Node3D) -> void:
 	if not xforms.is_empty():
 		var w_inst: MultiMeshInstance3D = _add_multimesh(parent, wood_mesh, wood_mat, xforms)
 		w_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		w_inst.visibility_range_end = 110.0
+		w_inst.visibility_range_end = 145.0
 		var l_inst: MultiMeshInstance3D = _add_multimesh(parent, leaf_mesh, leaf_mat, xforms)
 		l_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		l_inst.visibility_range_end = 110.0
+		l_inst.visibility_range_end = 145.0
 
 
 func _make_emissive_mat(color: Color, energy: float) -> StandardMaterial3D:
@@ -1148,7 +1148,7 @@ func _build_volumetric_rays(parent: Node3D) -> void:
 	ray_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ray_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	ray_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	ray_mat.albedo_color = Color(1.0, 0.78, 0.42, 0.055)
+	ray_mat.albedo_color = Color(1.0, 0.80, 0.48, 0.010)
 	for pos_data in [
 		[Vector3(0.0, 9.0, 9.5), Vector3(18.0, 0.0, -24.0)],
 		[Vector3(-12.0, 10.5, 4.0), Vector3(18.0, 0.0, -24.0)],
@@ -1273,6 +1273,13 @@ func _build_han_otagi() -> void:
 	_build_camp_foliage_ring(han)
 	_build_fractal_trees(han)
 	_apply_full_graphics_suite(han)
+	var dgs_res := load("res://scripts/world/dynamic_grass_streamer.gd")
+	if dgs_res != null:
+		var dgs: Node = dgs_res.new()
+		dgs.name = "DynamicGrassStreamer"
+		dgs.set("world", self)
+		add_child(dgs)
+
 	var guard_res := load("res://scripts/world/performance_guard.gd")
 	if guard_res != null:
 		var guard: Node = guard_res.new()
@@ -1631,9 +1638,9 @@ void vertex() {
 void fragment() {
 	float n = fract(sin(dot(floor(inst_pos.xz * 2.0), vec2(12.9898, 78.233))) * 43758.5453);
 	float tip = clamp(inst_pos.y * 0.08 + 0.5, 0.0, 1.0);
-	vec3 olive = vec3(0.24, 0.50, 0.16);
-	vec3 dry_gold = vec3(0.58, 0.62, 0.20);
-	vec3 lush = vec3(0.36, 0.66, 0.20);
+	vec3 olive = vec3(0.20, 0.36, 0.14);
+	vec3 dry_gold = vec3(0.38, 0.44, 0.18);
+	vec3 lush = vec3(0.26, 0.46, 0.16);
 	vec3 base_c = mix(olive, dry_gold, n);
 	ALBEDO = mix(base_c, lush, tip * 0.25) * COLOR.rgb;
 	// Prosedurel Alpha Masking (3 yaprakli sivri bozkir otu silueti)
@@ -1660,7 +1667,7 @@ func _build_chunked_multimeshes() -> void:
 	var chunk_size: float = WORLD_SIZE / float(CHUNK_COUNT)
 
 	var grass_mesh := PrismMesh.new()
-	grass_mesh.size = Vector3(0.55, 1.05, 0.25)
+	grass_mesh.size = Vector3(0.38, 0.55, 0.18)
 	var grass_mat: Material = _make_foliage_shader_material()
 	var shrub_mesh := SphereMesh.new()
 	shrub_mesh.radius = 0.55
@@ -1691,7 +1698,7 @@ func _build_chunked_multimeshes() -> void:
 			var min_z: float = -HALF_WORLD + float(cz) * chunk_size
 
 			var g_xforms: Array[Transform3D] = []
-			for gi: int in range(110):
+			for gi: int in range(12):
 				var gx: float = rng.randf_range(min_x, min_x + chunk_size)
 				var gz: float = rng.randf_range(min_z, min_z + chunk_size)
 				if get_road_distance(gx, gz) < 5.5 or is_river_zone(gx, gz):

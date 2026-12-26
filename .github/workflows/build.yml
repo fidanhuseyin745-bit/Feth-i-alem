@@ -1,14 +1,14 @@
-name: 🎮 Bozkır Destanı — Android APK Build
+name: "ÖTÜKEN: Kök Börü — Android APK Build"
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, arena/d6c65ff0-feth-i-alem ]
   workflow_dispatch:
 
 jobs:
   build-android:
     runs-on: ubuntu-22.04
-    timeout-minutes: 50
+    timeout-minutes: 30
 
     steps:
       - name: Kodu al
@@ -47,15 +47,7 @@ jobs:
             -O /tmp/templates.tpz
           unzip -q /tmp/templates.tpz -d /tmp/tpz/
           cp /tmp/tpz/templates/* "$TPLS/"
-          echo "✅ Templates: $(ls $TPLS | grep android | head -3)"
-
-      - name: Android Gradle build template kur
-        run: |
-          TPLS=~/.local/share/godot/export_templates/4.3.stable
-          mkdir -p android/build
-          unzip -q -o "$TPLS/android_source.zip" -d android/build/
-          echo "4.3.stable" > android/.build_version
-          echo "✅ Android build version: $(cat android/.build_version)"
+          ls -lh "$TPLS"/android*.apk
 
       - name: Debug keystore oluştur
         run: |
@@ -66,62 +58,61 @@ jobs:
             -validity 10000 \
             -storepass android \
             -keypass android \
-            -dname "CN=BozkırDestanı,O=BozkırDestanı,C=TR"
-          echo "✅ Keystore oluşturuldu."
+            -dname "CN=OtukenKokBoru,O=OtukenKokBoru,C=TR"
 
       - name: Godot editör ayarları yaz
         run: |
           mkdir -p ~/.config/godot
-          cat > ~/.config/godot/editor_settings-4.tres << 'EDSETTINGS'
-[gd_resource type="EditorSettings" format=3]
-
-[resource]
-export/android/android_sdk_path = "/usr/local/lib/android/sdk"
-export/android/debug_keystore = "/tmp/debug.keystore"
-export/android/debug_keystore_user = "androiddebugkey"
-export/android/debug_keystore_pass = "android"
-EDSETTINGS
-          echo "✅ Editor ayarları yazıldı."
+          SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          printf '%s\n' \
+            '[gd_resource type="EditorSettings" format=3]' \
+            '' \
+            '[resource]' \
+            "export/android/android_sdk_path = \"${SDK_PATH}\"" \
+            "export/android/java_sdk_path = \"${JAVA_HOME}\"" \
+            'export/android/debug_keystore = "/tmp/debug.keystore"' \
+            'export/android/debug_keystore_user = "androiddebugkey"' \
+            'export/android/debug_keystore_pass = "android"' \
+            > ~/.config/godot/editor_settings-4.tres
+          cat ~/.config/godot/editor_settings-4.tres
 
       - name: Export preset keystore güncelle
         run: |
+          TPL_APK="$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
+          sed -i "s|custom_template/debug=\"\"|custom_template/debug=\"${TPL_APK}\"|g" export_presets.cfg
           sed -i 's|keystore/debug=""|keystore/debug="/tmp/debug.keystore"|g' export_presets.cfg
           sed -i 's|keystore/debug_user=""|keystore/debug_user="androiddebugkey"|g' export_presets.cfg
           sed -i 's|keystore/debug_password=""|keystore/debug_password="android"|g' export_presets.cfg
-          echo "✅ Keystore satırları:"
-          grep keystore export_presets.cfg
-
-      - name: GUT eklentisini devre dışı bırak
-        run: |
-          sed -i 's|enabled=PackedStringArray("res://addons/gut/plugin.cfg")|enabled=PackedStringArray()|g' project.godot
-          echo "✅ GUT devre dışı:"
-          grep -A1 "editor_plugins" project.godot || true
 
       - name: Godot proje import et
         run: |
-          echo "⏳ Proje import ediliyor..."
-          timeout 120 godot --headless --import --quit 2>&1 | tail -20 || true
-          echo "✅ Import tamamlandı."
+          timeout 120 godot --headless --import --quit
 
       - name: APK export et
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /tmp/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
-          echo "🔨 APK derleniyor..."
-          godot --headless --verbose --export-debug "Android" BozkırDestanı.apk 2>&1 | tail -60
-          if [ -f "BozkırDestanı.apk" ]; then
-            echo "✅ APK başarıyla oluşturuldu!"
-            ls -lh BozkırDestanı.apk
-          else
-            echo "❌ APK oluşturulamadı, FethiAlem.apk deneniyor..."
-            godot --headless --verbose --export-debug "Android" FethiAlem.apk 2>&1 | tail -30
-            ls -lh FethiAlem.apk 2>/dev/null || exit 1
+          set +e
+          godot --headless --verbose --export-debug "Android" OtukenKokBoru.apk > export.log 2>&1
+          EXIT_CODE=$?
+          tail -n 80 export.log
+          if [ $EXIT_CODE -ne 0 ]; then
+            echo "### Export Hatası" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -E "ERROR:|WARNING:|Cannot|Missing|failed" export.log | tail -n 30 >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit $EXIT_CODE
           fi
+          ls -lh OtukenKokBoru.apk
 
       - name: APK artifact yükle
         uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: BozkırDestanı-APK-v${{ github.run_number }}
-          path: "*.apk"
+          name: OtukenKokBoru-APK-v${{ github.run_number }}
+          path: "OtukenKokBoru.apk"
           retention-days: 30
 
       - name: Hata logları
@@ -130,6 +121,7 @@ EDSETTINGS
         with:
           name: build-logs-${{ github.run_number }}
           path: |
+            export.log
             export_presets.cfg
             project.godot
           retention-days: 7

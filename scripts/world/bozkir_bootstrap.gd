@@ -1362,10 +1362,12 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_disabled;
 
 varying vec3 inst_pos;
+varying vec2 local_uv;
 
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	inst_pos = wp;
+	local_uv = UV;
 	float sway_mask = clamp(VERTEX.y + 0.3, 0.0, 1.0);
 	vec2 flow_uv = wp.xz * 0.032 - vec2(TIME * 0.18, TIME * 0.08);
 	float fx = sin(flow_uv.x * 6.2831 + cos(flow_uv.y * 4.1) * 1.4);
@@ -1383,6 +1385,16 @@ void fragment() {
 	vec3 lush = vec3(0.32, 0.42, 0.19);
 	vec3 base_c = mix(olive, dry_gold, n);
 	ALBEDO = mix(base_c, lush, tip * 0.25) * COLOR.rgb;
+	// Prosedurel Alpha Masking (3 yaprakli sivri bozkir otu silueti)
+	float h = 1.0 - local_uv.y;
+	float b1 = smoothstep(0.14 * (1.0 - h), 0.0, abs(local_uv.x - 0.5 + sin(h * 2.6) * 0.08));
+	float b2 = smoothstep(0.11 * (1.0 - h * 0.92), 0.0, abs(local_uv.x - 0.28 + h * 0.14));
+	float b3 = smoothstep(0.11 * (1.0 - h * 0.92), 0.0, abs(local_uv.x - 0.72 - h * 0.14));
+	float edge_n = fract(sin(dot(floor(local_uv * 24.0), vec2(12.9898, 78.233))) * 43758.5453) * 0.08;
+	float blade_mask = clamp(max(b1, max(b2, b3)) + edge_n - h * 0.18, 0.0, 1.0);
+	ALBEDO *= mix(0.68, 1.12, h);
+	ALPHA = blade_mask;
+	ALPHA_SCISSOR_THRESHOLD = 0.38;
 	ROUGHNESS = 0.96;
 }
 """

@@ -287,6 +287,13 @@ func _get_mat(key: String, albedo: Color, emission: Color = Color(0, 0, 0), emis
 		var tex: Resource = load(tex_path)
 		if tex is Texture2D:
 			mat.albedo_texture = tex as Texture2D
+		var n_path: String = tex_path.replace("_color.", "_normal.")
+		if ResourceLoader.exists(n_path):
+			var ntex: Resource = load(n_path)
+			if ntex is Texture2D:
+				mat.normal_enabled = true
+				mat.normal_texture = ntex as Texture2D
+				mat.normal_scale = 1.2
 	if emission_energy > 0.0:
 		mat.emission_enabled = true
 		mat.emission = emission
@@ -333,8 +340,13 @@ void fragment() {
 	vec3 col = mix(base_col, r, smoothstep(0.20, 0.52, slope));
 	float low_mask = 1.0 - smoothstep(-2.0, 1.4, world_pos.y);
 	col = mix(col, d, low_mask * 0.35);
+	float h_c = dot(col, vec3(0.299, 0.587, 0.114));
+	float h_x = dot(mix(texture(grass_tex, uv + vec2(0.015, 0.0)).rgb, texture(rock_tex, (uv + vec2(0.015, 0.0)) * 0.65).rgb, smoothstep(0.20, 0.52, slope)), vec3(0.299, 0.587, 0.114));
+	float h_y = dot(mix(texture(grass_tex, uv + vec2(0.0, 0.015)).rgb, texture(rock_tex, (uv + vec2(0.0, 0.015)) * 0.65).rgb, smoothstep(0.20, 0.52, slope)), vec3(0.299, 0.587, 0.114));
+	NORMAL_MAP = normalize(vec3((h_c - h_x) * 3.5, (h_c - h_y) * 3.5, 1.0)) * 0.5 + 0.5;
+	NORMAL_MAP_DEPTH = 1.15;
 	ALBEDO = clamp(col, vec3(0.0), vec3(1.0));
-	ROUGHNESS = 1.0;
+	ROUGHNESS = 0.94;
 }
 """
 	var mat := ShaderMaterial.new()

@@ -19,6 +19,14 @@ var _stamina_label: Label
 var _kut_label: Label
 var _fps_label: Label
 var _status_label: Label
+var _region_label: Label
+var _btn_graphics: Button
+var _graphics_preset: int = 0
+var _fps_timer: float = 0.0
+var _region_timer: float = 0.0
+var _region_check_timer: float = 0.0
+var _current_region: String = ""
+var _world_bootstrap: Node
 
 var _joystick_base: Panel
 var _joystick_knob: Panel
@@ -56,6 +64,10 @@ func _resolve_references() -> void:
 		_game_data = get_node(game_data_node_path)
 	elif get_tree().root.has_node("GameData"):
 		_game_data = get_tree().root.get_node("GameData")
+
+	var worlds: Array[Node] = get_tree().get_nodes_in_group("world_bootstrap")
+	if not worlds.is_empty():
+		_world_bootstrap = worlds[0]
 
 
 func _make_style(bg: Color, border: Color = Color(0.85, 0.72, 0.42, 0.55), corner_radius: int = 12, border_width: int = 2) -> StyleBoxFlat:
@@ -145,6 +157,22 @@ func _build_fps_and_status() -> void:
 	_fps_label.add_theme_color_override("font_color", Color(0.96, 0.88, 0.55))
 	_root.add_child(_fps_label)
 
+	_btn_graphics = Button.new()
+	_btn_graphics.name = "GraphicsButton"
+	_btn_graphics.anchor_left = 1.0
+	_btn_graphics.anchor_right = 1.0
+	_btn_graphics.offset_left = -128.0
+	_btn_graphics.offset_top = 46.0
+	_btn_graphics.offset_right = -18.0
+	_btn_graphics.offset_bottom = 78.0
+	_btn_graphics.text = "Hızlı"
+	_btn_graphics.focus_mode = Control.FOCUS_NONE
+	_btn_graphics.add_theme_font_size_override("font_size", 13)
+	_btn_graphics.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))
+	_btn_graphics.add_theme_stylebox_override("normal", _make_style(Color(0.12, 0.14, 0.18, 0.82), Color(0.75, 0.65, 0.40, 0.65), 8, 1))
+	_btn_graphics.pressed.connect(_on_graphics_pressed)
+	_root.add_child(_btn_graphics)
+
 	_status_label = Label.new()
 	_status_label.name = "StatusLabel"
 	_status_label.anchor_left = 0.5
@@ -158,6 +186,20 @@ func _build_fps_and_status() -> void:
 	_status_label.add_theme_font_size_override("font_size", 18)
 	_status_label.add_theme_color_override("font_color", Color(0.98, 0.94, 0.82))
 	_root.add_child(_status_label)
+
+	_region_label = Label.new()
+	_region_label.name = "RegionBanner"
+	_region_label.anchor_left = 0.5
+	_region_label.anchor_right = 0.5
+	_region_label.offset_left = -200.0
+	_region_label.offset_top = 52.0
+	_region_label.offset_right = 200.0
+	_region_label.offset_bottom = 86.0
+	_region_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_region_label.visible = false
+	_region_label.add_theme_font_size_override("font_size", 22)
+	_region_label.add_theme_color_override("font_color", Color(1.0, 0.90, 0.60))
+	_root.add_child(_region_label)
 
 
 func _build_virtual_joystick() -> void:
@@ -262,9 +304,37 @@ func _refresh_initial_bars() -> void:
 		_on_player_stats_changed(h, mh, s, ms, k)
 
 
-func _process(_delta: float) -> void:
-	if _fps_label != null:
-		_fps_label.text = "FPS: %d" % Engine.get_frames_per_second()
+func _process(delta: float) -> void:
+	_fps_timer += delta
+	if _fps_timer >= 0.4:
+		_fps_timer = 0.0
+		if _fps_label != null:
+			_fps_label.text = "FPS: %d" % Engine.get_frames_per_second()
+
+	if _region_timer > 0.0:
+		_region_timer = maxf(0.0, _region_timer - delta)
+		if _region_timer == 0.0 and _region_label != null:
+			_region_label.visible = false
+
+	_region_check_timer += delta
+	if _region_check_timer >= 0.5:
+		_region_check_timer = 0.0
+		if _world_bootstrap != null and _player is Node3D and _world_bootstrap.has_method("get_region_name"):
+			var rname: String = str(_world_bootstrap.call("get_region_name", (_player as Node3D).global_position))
+			if rname != _current_region:
+				_current_region = rname
+				_region_label.text = rname
+				_region_label.visible = true
+				_region_timer = 2.0
+
+
+func _on_graphics_pressed() -> void:
+	_graphics_preset = (_graphics_preset + 1) % 3
+	var names: Array[String] = ["Hızlı", "Dengeli", "Güzel"]
+	_btn_graphics.text = names[_graphics_preset]
+	if _world_bootstrap != null and _world_bootstrap.has_method("apply_graphics_preset"):
+		_world_bootstrap.call("apply_graphics_preset", _graphics_preset)
+	_status_label.text = "Grafik: %s" % names[_graphics_preset]
 
 
 func _input(event: InputEvent) -> void:

@@ -5,6 +5,7 @@ config_version=5
 config/name="ÖTÜKEN: Kök Börü"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
+run/max_fps=60
 
 [autoload]
 
@@ -14,7 +15,7 @@ GameData="*res://scripts/core/game_data.gd"
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
-window/stretch/mode="canvas_items"
+window/stretch/mode="viewport"
 window/stretch/aspect="expand"
 window/handheld/orientation=0
 
@@ -22,6 +23,8 @@ window/handheld/orientation=0
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_3d=0
+textures/default_filters/use_nearest_mipmap_filter=true
 textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.10, 0.07, 0.02, 1)
 

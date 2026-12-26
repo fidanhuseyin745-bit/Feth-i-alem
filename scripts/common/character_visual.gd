@@ -1,12 +1,12 @@
 extends Node3D
 
 const KEYS := {
-	"idle": ["idle"],
-	"walk": ["walking_a", "walk"],
-	"run": ["running_a", "run"],
-	"attack": ["1h_melee_attack_slice_diagonal", "attack", "slash", "punch"],
-	"hit": ["hit_a", "hitreact", "hit"],
-	"death": ["death_a", "death"],
+	"idle": ["idle", "idle_loop", "idle_sword"],
+	"walk": ["walk", "walk_loop", "walking_a"],
+	"run": ["run", "running_a", "jog_fwd_loop"],
+	"attack": ["sword_slash", "sword_attack", "attack", "slash", "punch"],
+	"hit": ["hitrecieve", "hitreact", "hit_a", "hit"],
+	"death": ["death", "death_a", "death01"],
 }
 
 var anim: AnimationPlayer
@@ -15,6 +15,8 @@ var meshes: Array[MeshInstance3D] = []
 var busy := false
 var dead := false
 
+# hide_root: eski kutu/silindirlerin bulundugu dugum
+# foot_y: ayaklarin yerel yuksekligi (govde merkezi orijinse orn. -0.9)
 func setup(path: String, height: float, hide_root: Node, yaw := 180.0,
 		foot_y := 0.0, hide_parts: Array = []) -> bool:
 	var scene := load(path) as PackedScene
@@ -95,6 +97,7 @@ func update_locomotion(speed: float, run_at := 3.5) -> void:
 		return
 	_play("run" if speed > run_at else ("walk" if speed > 0.2 else "idle"))
 
+# duration > 0 ise animasyon mevcut saldiri suresine uydurulur
 func play_once(key: String, duration := 0.0) -> void:
 	if dead or anim == null or clips.get(key, "") == "":
 		return
@@ -123,3 +126,12 @@ func flash() -> void:
 	for m in meshes:
 		if is_instance_valid(m):
 			m.material_overlay = null
+
+func attach_weapon(path: String, bone: String) -> void:
+	var found := find_children("*", "Skeleton3D", true, false)
+	if found.is_empty() or found[0].find_bone(bone) < 0:
+		return
+	var hand := BoneAttachment3D.new()
+	found[0].add_child(hand)
+	hand.bone_name = bone
+	hand.add_child(load(path).instantiate())

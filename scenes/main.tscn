@@ -9,7 +9,7 @@
 
 [node name="BozkirBootstrap" type="Node3D" parent="."]
 script = ExtResource("1_bozkir")
-create_preview_camera = false
+create_preview_camera = true
 
 [node name="MeteHan" type="CharacterBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 12)

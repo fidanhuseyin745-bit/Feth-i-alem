@@ -90,9 +90,9 @@ func _ready() -> void:
 	health = max_health
 	stamina = max_stamina
 	_resolve_game_data()
+	_build_camera_rig()
 	_build_collision_and_visuals()
 	_build_vfx()
-	_build_camera_rig()
 	_sync_kut_from_game_data()
 	stats_changed.emit(health, max_health, stamina, max_stamina, kut)
 

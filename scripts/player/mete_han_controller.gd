@@ -1,5 +1,8 @@
 extends CharacterBody3D
 
+const CharacterVisual = preload("res://scripts/common/character_visual.gd")
+var visual: CharacterVisual = null
+
 ## ÖTÜKEN: Kök Börü — Mete Han 3D Oyuncu Kontrolcüsü
 ## Godot 4.3+ / Statik tipli GDScript / Multi-touch + klavye uyumlu
 ## Harici .glb/.png/.wav kullanmadan çok parçalı low-poly şekiller,
@@ -492,7 +495,10 @@ func _build_collision_and_visuals() -> void:
 	_shield_mesh.add_child(boss)
 
 
-	_apply_anime_toon(_visual_root)
+	visual = CharacterVisual.new()
+	add_child(visual)
+	visual.setup("res://assets/models/hero_knight.glb", 1.92, _visual_root, 180.0, 0.0)
+
 
 	# Tulpar (at) modeli
 	_tulpar_root = Node3D.new()

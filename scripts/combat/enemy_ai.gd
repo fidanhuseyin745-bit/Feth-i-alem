@@ -327,7 +327,7 @@ func _build_collision_and_visuals() -> void:
 	_apply_anime_toon(_visual_root)
 	visual = CharacterVisual.new()
 	add_child(visual)
-	visual.setup("res://assets/models/enemy.glb", 1.85, _visual_root)
+	visual.setup("res://assets/models/bandit_rogue.glb", 1.85, _visual_root)
 
 
 

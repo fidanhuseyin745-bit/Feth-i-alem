@@ -4,6 +4,8 @@ extends CanvasLayer
 ## Godot 4.3+ / Statik tipli GDScript / Harici görsel/ses kullanmaz.
 ## Tüm UI düğümleri kodla, ekran boyutuna uyumlu (responsive) olarak oluşturulur.
 
+const WorldMapScript = preload("res://scripts/ui/world_map.gd")
+
 @export var player_path: NodePath
 @export var game_data_node_path: NodePath = NodePath("/root/GameData")
 
@@ -21,7 +23,8 @@ var _fps_label: Label
 var _status_label: Label
 var _region_label: Label
 var _btn_graphics: Button
-var _graphics_preset: int = 0
+var _graphics_preset: int = 1
+var _world_map: Control
 var _fps_timer: float = 0.0
 var _region_timer: float = 0.0
 var _region_check_timer: float = 0.0
@@ -90,6 +93,13 @@ func _build_ui() -> void:
 	_build_fps_and_status()
 	_build_virtual_joystick()
 	_build_action_buttons()
+	if _world_bootstrap != null and _player is Node3D:
+		_world_map = WorldMapScript.new()
+		_world_map.name = "WorldMap"
+		_world_map.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_world_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_root.add_child(_world_map)
+		_world_map.call("setup", _world_bootstrap, _player as Node3D)
 
 
 func _build_top_bars() -> void:
@@ -165,7 +175,7 @@ func _build_fps_and_status() -> void:
 	_btn_graphics.offset_top = 46.0
 	_btn_graphics.offset_right = -18.0
 	_btn_graphics.offset_bottom = 78.0
-	_btn_graphics.text = "Hızlı"
+	_btn_graphics.text = "Dengeli"
 	_btn_graphics.focus_mode = Control.FOCUS_NONE
 	_btn_graphics.add_theme_font_size_override("font_size", 13)
 	_btn_graphics.add_theme_color_override("font_color", Color(0.96, 0.94, 0.88))

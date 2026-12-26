@@ -1059,6 +1059,10 @@ func _build_all_obas_and_landmarks() -> void:
 	_build_yurt_camp("BozkurtObasi", Vector2(-135.0, -125.0), 11.0, 0.8, "roof_iron", Color(0.26, 0.28, 0.31))
 	_build_yurt_camp("AkcaKervanObasi", Vector2(128.0, 122.0), 12.0, 0.78, "roof_cream", Color(0.68, 0.62, 0.50))
 	_build_yurt_camp("KizilkirHaydutObasi", Vector2(-145.0, 138.0), 12.0, 0.75, "roof_raider", Color(0.32, 0.16, 0.14))
+	_build_yurt_camp("GokturkUcBeyligi", Vector2(142.0, -118.0), 13.0, 0.82, "roof_gokturk", Color(0.18, 0.34, 0.48))
+	_build_yurt_camp("DemirBozkirKralligi", Vector2(-42.0, -172.0), 14.0, 0.85, "roof_steel", Color(0.28, 0.30, 0.34))
+	_build_yurt_camp("AlperenYaylaObasi", Vector2(168.0, 18.0), 11.5, 0.78, "roof_emerald", Color(0.20, 0.36, 0.22))
+	_build_yurt_camp("TunaKervanBeyligi", Vector2(-168.0, -12.0), 12.0, 0.79, "roof_amber", Color(0.58, 0.42, 0.18))
 	_build_ulukayin()
 	_build_kanyon()
 
@@ -1458,6 +1462,7 @@ func _build_han_otagi() -> void:
 	_build_log_seats(han, Vector2(0.0, 9.5))
 	_build_supply_crates(han)
 	_build_rock_clusters(han)
+	_build_steppe_period_props(han)
 	_populate_han_survival_props(han)
 	_build_camp_foliage_ring(han)
 	_build_fractal_trees(han)
@@ -2031,3 +2036,67 @@ func _build_camera() -> void:
 	_world_root.add_child(cam)
 	cam.look_at_from_position(Vector3(22, 16, 30), Vector3(0, 2, 0), Vector3.UP)
 	cam.current = true
+
+
+func _build_steppe_period_props(parent: Node3D) -> void:
+	var stone_mat := _get_mat("balbal_stone", Color(0.46, 0.45, 0.42))
+	var moss_mat := _get_mat("mossy_rock", Color(0.32, 0.38, 0.24))
+	var wood_mat := _get_mat("period_wood", Color(0.36, 0.24, 0.15))
+	var iron_mat := _get_mat("period_iron", Color(0.24, 0.25, 0.28))
+	var target_mat := _get_mat("archery_target", Color(0.76, 0.68, 0.50))
+	var red_mat := _get_mat("archery_red", Color(0.58, 0.16, 0.14))
+
+	# Balbal taslari (eski Turk mezar/anma taslari)
+	for bp: Vector2 in [Vector2(-12.5, 16.5), Vector2(13.0, 15.8), Vector2(-18.0, -4.0), Vector2(19.0, -3.5)]:
+		var by: float = get_terrain_height(bp.x, bp.y)
+		var b_body := _make_cylinder(0.28, 0.36, 1.55, 8)
+		_add_mesh(parent, b_body, stone_mat, Vector3(bp.x, by + 0.72, bp.y))
+		var b_head := SphereMesh.new()
+		b_head.radius = 0.25; b_head.height = 0.46; b_head.radial_segments = 8; b_head.rings = 4
+		_add_mesh(parent, b_head, stone_mat, Vector3(bp.x, by + 1.66, bp.y))
+
+	# Canli yosunlu kaya kumeleri
+	for rp: Vector2 in [Vector2(-15.5, 10.5), Vector2(14.8, 9.2), Vector2(-9.5, -14.5), Vector2(11.5, -13.0)]:
+		var ry: float = get_terrain_height(rp.x, rp.y)
+		var r1 := SphereMesh.new()
+		r1.radius = 0.85; r1.height = 1.1; r1.radial_segments = 7; r1.rings = 4
+		_add_mesh(parent, r1, stone_mat, Vector3(rp.x, ry + 0.22, rp.y))
+		var r2 := SphereMesh.new()
+		r2.radius = 0.52; r2.height = 0.65; r2.radial_segments = 6; r2.rings = 3
+		_add_mesh(parent, r2, moss_mat, Vector3(rp.x + 0.65, ry + 0.14, rp.y + 0.35))
+
+	# At baglama direkleri
+	for hp: Vector2 in [Vector2(-10.5, 4.5), Vector2(10.5, 4.5)]:
+		var hy: float = get_terrain_height(hp.x, hp.y)
+		_add_mesh(parent, _make_cylinder(0.08, 0.10, 1.25, 6), wood_mat, Vector3(hp.x - 1.1, hy + 0.60, hp.y))
+		_add_mesh(parent, _make_cylinder(0.08, 0.10, 1.25, 6), wood_mat, Vector3(hp.x + 1.1, hy + 0.60, hp.y))
+		var rail := BoxMesh.new()
+		rail.size = Vector3(2.6, 0.10, 0.10)
+		_add_mesh(parent, rail, wood_mat, Vector3(hp.x, hy + 1.05, hp.y))
+
+	# Demirci orsu ve kutugu
+	var fy: float = get_terrain_height(9.2, 13.5)
+	_add_mesh(parent, _make_cylinder(0.42, 0.48, 0.68, 8), wood_mat, Vector3(9.2, fy + 0.32, 13.5))
+	var anvil := BoxMesh.new()
+	anvil.size = Vector3(0.68, 0.28, 0.30)
+	_add_mesh(parent, anvil, iron_mat, Vector3(9.2, fy + 0.78, 13.5))
+
+	# Okculuk hedefi (egitim alani)
+	var ty: float = get_terrain_height(-9.8, 13.8)
+	_add_mesh(parent, _make_cylinder(0.07, 0.08, 1.45, 6), wood_mat, Vector3(-9.8, ty + 0.70, 13.8))
+	var board := _make_cylinder(0.62, 0.62, 0.12, 12)
+	var board_inst := MeshInstance3D.new()
+	board_inst.mesh = board
+	board_inst.position = Vector3(-9.8, ty + 1.18, 13.68)
+	board_inst.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	board_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	board_inst.material_override = target_mat
+	parent.add_child(board_inst)
+	var bull := _make_cylinder(0.24, 0.24, 0.14, 10)
+	var bull_inst := MeshInstance3D.new()
+	bull_inst.mesh = bull
+	bull_inst.position = Vector3(-9.8, ty + 1.18, 13.66)
+	bull_inst.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	bull_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bull_inst.material_override = red_mat
+	parent.add_child(bull_inst)

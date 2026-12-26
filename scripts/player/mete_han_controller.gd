@@ -73,6 +73,7 @@ var _shield_mesh: MeshInstance3D
 var _sword_mesh: MeshInstance3D
 var _slash_arc: MeshInstance3D
 var _cape_mesh: MeshInstance3D
+var _anim_time: float = 0.0
 var _left_leg: MeshInstance3D
 var _right_leg: MeshInstance3D
 var _left_arm: MeshInstance3D
@@ -767,8 +768,13 @@ func _update_movement(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0.0, current_speed * 6.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, current_speed * 6.0 * delta)
 		_cape_mesh.rotation_degrees.x = lerpf(_cape_mesh.rotation_degrees.x, 10.0, minf(1.0, delta * 5.0))
+		_anim_time += delta
 		_left_leg.rotation_degrees.x = lerpf(_left_leg.rotation_degrees.x, 0.0, minf(1.0, delta * 8.0))
 		_right_leg.rotation_degrees.x = lerpf(_right_leg.rotation_degrees.x, 0.0, minf(1.0, delta * 8.0))
+		if _left_arm != null: _left_arm.rotation_degrees.x = lerpf(_left_arm.rotation_degrees.x, sin(_anim_time * 1.9) * 2.5, minf(1.0, delta * 6.0))
+		if _right_arm != null: _right_arm.rotation_degrees.x = lerpf(_right_arm.rotation_degrees.x, -sin(_anim_time * 1.9) * 2.5, minf(1.0, delta * 6.0))
+		if _cape_mesh != null: _cape_mesh.rotation_degrees.x = lerpf(_cape_mesh.rotation_degrees.x, 11.0 + sin(_anim_time * 2.4) * 3.0, minf(1.0, delta * 6.0))
+		if _visual_root != null: _visual_root.position.y = sin(_anim_time * 2.1) * 0.018
 		_left_arm.rotation_degrees.x = lerpf(_left_arm.rotation_degrees.x, 0.0, minf(1.0, delta * 8.0))
 		_right_arm.rotation_degrees.x = lerpf(_right_arm.rotation_degrees.x, 0.0, minf(1.0, delta * 8.0))
 

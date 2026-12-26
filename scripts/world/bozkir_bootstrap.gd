@@ -953,6 +953,73 @@ func _build_yurt(pos: Vector3, scale_f: float, roof_color_key: String, roof_col:
 		ring.material_override = trim_gold_mat
 		root.add_child(ring)
 
+	# Kapi esigi (tas kaide uzerinde ahsap basamak)
+	var step_m := BoxMesh.new()
+	step_m.size = Vector3(1.76, 0.20, 0.56)
+	var step := MeshInstance3D.new()
+	step.mesh = step_m
+	step.position = Vector3(0.0, 0.06, 4.06)
+	step.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	step.material_override = wood_mat
+	root.add_child(step)
+
+	# Cift kanat kapi yarigi ve yatay kusaklar
+	var seam_m := BoxMesh.new()
+	seam_m.size = Vector3(0.05, 1.62, 0.04)
+	var seam := MeshInstance3D.new()
+	seam.mesh = seam_m
+	seam.position = Vector3(0.0, 0.97, 3.98)
+	seam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	seam.material_override = _get_mat("yurt_door_seam", Color(0.18, 0.12, 0.08))
+	root.add_child(seam)
+
+	var brace_mat: Material = trim_red_mat if _is_main else _get_mat("yurt_door_brace", Color(0.32, 0.22, 0.14))
+	for brace_y: float in [0.46, 1.38]:
+		var brace_m := BoxMesh.new()
+		brace_m.size = Vector3(1.16, 0.09, 0.035)
+		var brace := MeshInstance3D.new()
+		brace.mesh = brace_m
+		brace.position = Vector3(0.0, brace_y, 3.978)
+		brace.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		brace.material_override = brace_mat
+		root.add_child(brace)
+
+	# Rulo kece baglama kayislari
+	for strap_x: float in [-0.46, 0.46]:
+		var strap_m := CylinderMesh.new()
+		strap_m.top_radius = 0.172
+		strap_m.bottom_radius = 0.172
+		strap_m.height = 0.07
+		strap_m.radial_segments = 12
+		var strap := MeshInstance3D.new()
+		strap.mesh = strap_m
+		strap.position = Vector3(strap_x, 2.16, 3.92)
+		strap.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+		strap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		strap.material_override = trim_red_mat if _is_main else wood_mat
+		root.add_child(strap)
+
+	# Ana Han Otagi kapi ustu altin sus seridi ve tamga kabartmasi
+	if _is_main:
+		var crest_m := BoxMesh.new()
+		crest_m.size = Vector3(1.54, 0.07, 0.04)
+		var crest := MeshInstance3D.new()
+		crest.mesh = crest_m
+		crest.position = Vector3(0.0, 1.98, 4.115)
+		crest.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		crest.material_override = trim_gold_mat
+		root.add_child(crest)
+
+		var crest_gem_m := SphereMesh.new()
+		crest_gem_m.radius = 0.08
+		crest_gem_m.height = 0.16
+		var crest_gem := MeshInstance3D.new()
+		crest_gem.mesh = crest_gem_m
+		crest_gem.position = Vector3(0.0, 1.98, 4.135)
+		crest_gem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		crest_gem.material_override = trim_gold_mat
+		root.add_child(crest_gem)
+
 	return root
 
 

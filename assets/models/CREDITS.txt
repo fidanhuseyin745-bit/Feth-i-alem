@@ -1,0 +1,27 @@
+ÖTÜKEN: Kök Börü — 3D Model Credits
+
+All models in this directory are real binary glTF (.glb) files obtained from permissively licensed GitHub repositories:
+
+- mete_han.glb (393 KB)
+  Source: https://github.com/trebeljahr/quaternius-showcase (public/glb/single_knight_pack/KnightCharacter.glb)
+  License: MIT (Quaternius low-poly assets, CC0)
+
+- tulpar.glb (682 KB)
+  Source: https://github.com/trebeljahr/quaternius-showcase (public/glb/animals_pack/Horse.glb)
+  License: MIT (Quaternius low-poly assets, CC0)
+
+- otag.glb (45 KB)
+  Source: https://github.com/trebeljahr/quaternius-showcase (public/glb/survival_pack/Tent.glb)
+  License: MIT (Quaternius low-poly assets, CC0)
+
+- tree_pine.glb (12 KB)
+  Source: https://github.com/trebeljahr/quaternius-showcase (public/glb/real_time_strategy_pack/Resource_PineTree.glb)
+  License: MIT (Quaternius low-poly assets, CC0)
+
+- rock.glb (30 KB)
+  Source: https://github.com/trebeljahr/quaternius-showcase (public/glb/real_time_strategy_pack/Resource_Rock_1.glb)
+  License: MIT (Quaternius low-poly assets, CC0)
+
+- enemy.glb (449 KB)
+  Source: https://github.com/Vuena/free-low-poly-characters-cc0 (Godot/characters/blocky_06_pirate.glb)
+  License: CC0-1.0 (Public Domain)

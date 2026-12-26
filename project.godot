@@ -10,6 +10,7 @@ run/max_fps=60
 [autoload]
 
 GameData="*res://scripts/core/game_data.gd"
+SelfHeal="*res://scripts/core/self_heal.gd"
 
 [display]
 

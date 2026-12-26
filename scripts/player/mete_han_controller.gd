@@ -784,17 +784,8 @@ func _update_movement(delta: float) -> void:
 			velocity.y = 0.0
 
 
-
-func toggle_camera_angle() -> void:
-	_low_cam_mode = not _low_cam_mode
-
-func set_low_camera(enabled: bool) -> void:
-	_low_cam_mode = enabled
-
 func _update_camera(_delta: float) -> void:
 	if _camera_pivot == null or _camera == null:
-	var _target_cam_b: float = 1.0 if _low_cam_mode else 0.0
-	_cam_height_blend = lerpf(_cam_height_blend, _target_cam_b, minf(1.0, _delta * 7.0))
 		return
 	_camera_pivot.rotation = Vector3(_camera_pitch, _camera_yaw, 0.0)
 	var shake_offset := Vector3(
@@ -832,37 +823,8 @@ func set_blocking(active: bool) -> void:
 	block_state_changed.emit(is_blocking)
 
 
-func _spawn_slash_arc(combo_idx: int) -> void:
-	if get_tree() == null or get_tree().current_scene == null:
-		return
-	var arc := MeshInstance3D.new()
-	var m := CylinderMesh.new()
-	m.top_radius = 1.45; m.bottom_radius = 1.55; m.height = 0.10; m.radial_segments = 12
-	arc.mesh = m
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.75, 0.90, 1.0, 0.42)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	arc.material_override = mat
-	var fwd: Vector3 = -global_transform.basis.z
-	fwd.y = 0.0
-	if fwd.length_squared() < 0.001: fwd = Vector3.FORWARD
-	fwd = fwd.normalized()
-	arc.global_position = global_position + fwd * 1.15 + Vector3(0.0, 1.15, 0.0)
-	arc.rotation_degrees = Vector3(72.0 if combo_idx % 2 == 0 else 108.0, rotation_degrees.y, 28.0 if combo_idx % 2 == 1 else -28.0)
-	get_tree().current_scene.add_child(arc)
-	var tw := create_tween()
-	tw.tween_property(arc, "scale", Vector3(1.35, 0.2, 1.35), 0.16)
-	tw.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.16)
-	tw.tween_callback(arc.queue_free)
-
 func perform_akkilic_attack() -> bool:
 	if _attack_cooldown_timer > 0.0 or stamina < STAMINA_COST_ATTACK:
-	_combo_step = (_combo_step % 3) + 1
-	_combo_reset_timer = 1.15
-	_attack_anim_timer = 0.28
-	_spawn_slash_arc(_combo_step)
 		return false
 	stamina = maxf(0.0, stamina - STAMINA_COST_ATTACK)
 	_attack_cooldown_timer = AKKILIC_COOLDOWN

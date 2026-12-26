@@ -783,17 +783,19 @@ func _build_chunked_multimeshes() -> void:
 	var grass_mat := _get_mat("grass_olive", Color(0.31, 0.35, 0.20))
 
 	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.24
-	trunk_mesh.bottom_radius = 0.42
-	trunk_mesh.height = 3.8
-	trunk_mesh.radial_segments = 6
+	trunk_mesh.top_radius = 0.22
+	trunk_mesh.bottom_radius = 0.38
+	trunk_mesh.height = 3.6
+	trunk_mesh.radial_segments = 5
+	trunk_mesh.rings = 1
 	var trunk_mat := _get_mat("dark_oak", Color(0.82, 0.76, 0.70), Color(0, 0, 0), 0.0, "res://assets/textures/wood_color.jpg")
 
-	var foliage_mesh := SphereMesh.new()
-	foliage_mesh.radius = 2.0
-	foliage_mesh.height = 2.2
+	var foliage_mesh := CylinderMesh.new()
+	foliage_mesh.top_radius = 0.12
+	foliage_mesh.bottom_radius = 2.1
+	foliage_mesh.height = 2.6
 	foliage_mesh.radial_segments = 6
-	foliage_mesh.rings = 4
+	foliage_mesh.rings = 1
 	var tree_mat := _get_mat("pine_dark", Color(0.20, 0.27, 0.15))
 
 	for cz: int in range(CHUNK_COUNT):

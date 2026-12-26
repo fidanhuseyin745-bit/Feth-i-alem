@@ -1069,7 +1069,7 @@ func _build_fractal_trees(parent: Node3D) -> void:
 	var wood_mat := _get_mat("fractal_bark", Color(0.32, 0.22, 0.14))
 	var leaf_mat := _get_mat("fractal_leaf", Color(0.24, 0.48, 0.18))
 	var xforms: Array[Transform3D] = []
-	for i in range(85):
+	for i in range(18):
 		var ang: float = rng.randf_range(0.0, TAU)
 		var rad: float = rng.randf_range(22.0, 125.0)
 		var tx: float = cos(ang) * rad
@@ -1273,6 +1273,13 @@ func _build_han_otagi() -> void:
 	_build_camp_foliage_ring(han)
 	_build_fractal_trees(han)
 	_apply_full_graphics_suite(han)
+	var dts_res := load("res://scripts/world/dynamic_tree_streamer.gd")
+	if dts_res != null:
+		var dts: Node = dts_res.new()
+		dts.name = "DynamicTreeStreamer"
+		dts.set("world", self)
+		add_child(dts)
+
 	var dgs_res := load("res://scripts/world/dynamic_grass_streamer.gd")
 	if dgs_res != null:
 		var dgs: Node = dgs_res.new()

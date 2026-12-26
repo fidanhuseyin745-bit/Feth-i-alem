@@ -24,9 +24,14 @@ func _ready() -> void:
 	mesh.size = Vector3(0.42, 0.56, 0.22)
 
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.28, 0.44, 0.17)
-	mat.roughness = 0.95
+	mat.albedo_color = Color(0.45, 0.62, 0.28)
+	mat.roughness = 0.92
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if ResourceLoader.exists("res://assets/textures/grass_color.jpg"):
+		mat.albedo_texture = load("res://assets/textures/grass_color.jpg") as Texture2D
+	if ResourceLoader.exists("res://assets/textures/grass_normal.png"):
+		mat.normal_enabled = true
+		mat.normal_texture = load("res://assets/textures/grass_normal.png") as Texture2D
 
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D

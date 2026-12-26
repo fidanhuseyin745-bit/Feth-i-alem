@@ -27,7 +27,7 @@ scaling_3d/scale=1.0
 anti_aliasing/quality/msaa_3d=0
 textures/default_filters/use_nearest_mipmap_filter=false
 textures/vram_compression/import_etc2_astc=true
-environment/defaults/default_clear_color=Color(0.10, 0.07, 0.02, 1)
+environment/defaults/default_clear_color=Color(0.42, 0.50, 0.58, 1)
 
 [android]
 

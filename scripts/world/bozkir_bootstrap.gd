@@ -812,6 +812,48 @@ func _build_yurt_camp(camp_name: String, center: Vector2, radius: float, yurt_sc
 	_world_root.add_child(camp)
 
 
+func _place_survival_prop(parent: Node3D, glb_name: String, xz: Vector2, target_h: float, rot_y_deg: float = 0.0) -> void:
+	var prop: Node3D = _try_load_optional_glb("res://assets/models/survival_kit/" + glb_name)
+	if prop == null:
+		return
+	_normalize_glb_to_height(prop, target_h)
+	_disable_shadows_recursive(prop)
+	prop.position.x = xz.x
+	prop.position.z = xz.y
+	prop.position.y += _camp_ground_y(xz.x, xz.y)
+	prop.rotation_degrees.y = rot_y_deg
+	parent.add_child(prop)
+
+
+func _populate_han_survival_props(han: Node3D) -> void:
+	# Kamp atesi cukuru (alev ve kivilcimlarin altinda)
+	_place_survival_prop(han, "campfire-pit.glb", Vector2(0.0, 9.5), 0.65, 15.0)
+	# Demirci kosesi (sag taraf)
+	_place_survival_prop(han, "workbench-anvil.glb", Vector2(9.2, 4.0), 1.05, -120.0)
+	_place_survival_prop(han, "workbench-grind.glb", Vector2(10.4, 5.2), 1.15, -135.0)
+	_place_survival_prop(han, "barrel.glb", Vector2(8.6, 5.8), 0.95, 25.0)
+	# Erzak kosesi (sol taraf)
+	_place_survival_prop(han, "chest.glb", Vector2(-8.6, 3.8), 0.85, 45.0)
+	_place_survival_prop(han, "barrel.glb", Vector2(-9.5, 4.8), 0.95, -15.0)
+	_place_survival_prop(han, "barrel-open.glb", Vector2(-8.9, 5.7), 0.92, 60.0)
+	_place_survival_prop(han, "box-large.glb", Vector2(-9.8, 3.0), 1.0, 12.0)
+	# Odun ve kutukler
+	_place_survival_prop(han, "resource-wood.glb", Vector2(5.4, 11.4), 0.55, 35.0)
+	_place_survival_prop(han, "tree-log.glb", Vector2(-4.2, 11.6), 0.62, 68.0)
+	# Kamp girisi tahkimat citleri
+	_place_survival_prop(han, "fence-fortified.glb", Vector2(-11.5, 14.5), 2.1, 22.0)
+	_place_survival_prop(han, "fence-fortified.glb", Vector2(11.5, 14.5), 2.1, -22.0)
+	# Cevre kayalari
+	_place_survival_prop(han, "rock-a.glb", Vector2(-15.5, 9.0), 1.6, 40.0)
+	_place_survival_prop(han, "rock-b.glb", Vector2(16.0, 8.5), 1.4, -30.0)
+	_place_survival_prop(han, "rock-c.glb", Vector2(14.5, -12.5), 1.8, 85.0)
+	# Kamp cevresine kaliteli hazir agaclar
+	_place_survival_prop(han, "tree-tall.glb", Vector2(-21.0, -8.0), 7.5, 10.0)
+	_place_survival_prop(han, "tree.glb", Vector2(22.0, -6.5), 6.2, 110.0)
+	_place_survival_prop(han, "tree-autumn.glb", Vector2(-19.5, 15.0), 6.0, 210.0)
+	_place_survival_prop(han, "tree-tall.glb", Vector2(20.5, 16.0), 7.0, 300.0)
+
+
 func _build_han_otagi() -> void:
 	var han := Node3D.new()
 	han.name = "HanOtagi"
@@ -830,6 +872,7 @@ func _build_han_otagi() -> void:
 	_build_log_seats(han, Vector2(0.0, 9.5))
 	_build_supply_crates(han)
 	_build_rock_clusters(han)
+	_populate_han_survival_props(han)
 	_world_root.add_child(han)
 
 

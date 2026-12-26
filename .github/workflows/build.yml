@@ -1,4 +1,4 @@
-name: ÖTÜKEN: Kök Börü — Android APK Build
+name: "ÖTÜKEN: Kök Börü — Android APK Build"
 
 on:
   push:
@@ -63,15 +63,15 @@ jobs:
       - name: Godot editör ayarları yaz
         run: |
           mkdir -p ~/.config/godot
-          cat > ~/.config/godot/editor_settings-4.tres << 'EDSETTINGS'
-[gd_resource type="EditorSettings" format=3]
-
-[resource]
-export/android/android_sdk_path = "/usr/local/lib/android/sdk"
-export/android/debug_keystore = "/tmp/debug.keystore"
-export/android/debug_keystore_user = "androiddebugkey"
-export/android/debug_keystore_pass = "android"
-EDSETTINGS
+          printf '%s\n' \
+            '[gd_resource type="EditorSettings" format=3]' \
+            '' \
+            '[resource]' \
+            'export/android/android_sdk_path = "/usr/local/lib/android/sdk"' \
+            'export/android/debug_keystore = "/tmp/debug.keystore"' \
+            'export/android/debug_keystore_user = "androiddebugkey"' \
+            'export/android/debug_keystore_pass = "android"' \
+            > ~/.config/godot/editor_settings-4.tres
 
       - name: Export preset keystore güncelle
         run: |

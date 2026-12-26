@@ -24,11 +24,9 @@ func setup(path: String, height: float, hide_root: Node, yaw := 180.0,
 		push_warning("Model yuklenemedi: " + path)
 		return false # eski gorsel kalir
 
-	# Dugumleri silmeden yalnizca cizimi kapat (cocuklari etkilenmez)
-	for m in hide_root.find_children("*", "MeshInstance3D", true, false):
-		if not m.is_in_group("keep_visible"):
-			m.layers = 0
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hide_old(hide_root)
+	_hide_old.call_deferred(hide_root) # _ready sonrasinda eklenen parcalar
+	get_tree().create_timer(0.5).timeout.connect(_hide_old.bind(hide_root))
 
 	var model := scene.instantiate() as Node3D
 	add_child(model)
@@ -119,3 +117,13 @@ func flash() -> void:
 	for m in meshes:
 		if is_instance_valid(m):
 			m.material_overlay = null
+
+
+func _hide_old(hide_root: Node) -> void:
+	if not is_instance_valid(hide_root):
+		return
+	for m in hide_root.find_children("*", "MeshInstance3D", true, false):
+		if m in meshes or m.is_in_group("keep_visible"):
+			continue
+		m.layers = 0
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

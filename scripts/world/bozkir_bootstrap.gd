@@ -355,7 +355,7 @@ float terrain_height_sample(vec2 p) {
 }
 
 vec2 pom_uv(vec2 base_uv, vec2 wp_xz, vec3 view_dir_ts, float scale) {
-	const float num_layers = 6.0;
+	const float num_layers = 3.0;
 	float layer_depth = 1.0 / num_layers;
 	float cur_depth = 0.0;
 	vec2 P = view_dir_ts.xy / max(view_dir_ts.z, 0.25) * scale;
@@ -363,7 +363,7 @@ vec2 pom_uv(vec2 base_uv, vec2 wp_xz, vec3 view_dir_ts, float scale) {
 	vec2 cur_uv = base_uv;
 	vec2 cur_wp = wp_xz;
 	float cur_h = 1.0 - terrain_height_sample(cur_wp);
-	for (int i = 0; i < 6; i++) {
+	for (int i = 0; i < 3; i++) {
 		if (cur_depth >= cur_h) break;
 		cur_uv -= delta_uv;
 		cur_wp -= delta_uv * 16.0;
@@ -394,7 +394,7 @@ void fragment() {
 	float low_mask = 1.0 - smoothstep(-2.0, 1.4, world_pos.y);
 	col = mix(col, d, low_mask * 0.35);
 	float cam_dist = length(CAMERA_POSITION_WORLD - world_pos);
-	float pom_fade = 1.0 - smoothstep(10.0, 42.0, cam_dist);
+	float pom_fade = 1.0 - smoothstep(8.0, 24.0, cam_dist);
 	if (pom_fade > 0.01) {
 		vec3 v_world = normalize(CAMERA_POSITION_WORLD - world_pos);
 		vec3 v_ts = normalize(vec3(v_world.x, v_world.z, max(abs(v_world.y), 0.18)));
@@ -936,7 +936,7 @@ func _build_camp_foliage_ring(parent: Node3D) -> void:
 	g_mesh.size = Vector3(0.55, 1.05, 0.25)
 	var g_mat: Material = _make_foliage_shader_material()
 	var g_xforms: Array[Transform3D] = []
-	for i: int in range(320):
+	for i: int in range(180):
 		var ang: float = rng.randf_range(0.0, TAU)
 		var rad: float = rng.randf_range(20.5, 72.0)
 		var gx: float = cos(ang) * rad
@@ -949,7 +949,7 @@ func _build_camp_foliage_ring(parent: Node3D) -> void:
 		g_xforms.append(Transform3D(b, Vector3(gx, gy + 0.38 * sc, gz)))
 	if not g_xforms.is_empty():
 		var inst: MultiMeshInstance3D = _add_multimesh(parent, g_mesh, g_mat, g_xforms)
-		inst.visibility_range_end = 85.0
+		inst.visibility_range_end = 58.0
 		_grass_chunks.append(inst)
 
 	var s_mesh := SphereMesh.new()
@@ -984,7 +984,7 @@ func _build_camp_foliage_ring(parent: Node3D) -> void:
 	tuft_mm.mesh = tuft_mesh
 	var tuft_xforms: Array[Transform3D] = []
 	var tuft_colors: Array[Color] = []
-	for k: int in range(420):
+	for k: int in range(180):
 		var tang: float = rng.randf_range(0.0, TAU)
 		var trad: float = rng.randf_range(19.5, 78.0)
 		var tx: float = cos(tang) * trad
@@ -1004,9 +1004,83 @@ func _build_camp_foliage_ring(parent: Node3D) -> void:
 	tuft_inst.multimesh = tuft_mm
 	tuft_inst.material_override = g_mat
 	tuft_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	tuft_inst.visibility_range_end = 75.0
+	tuft_inst.visibility_range_end = 52.0
 	parent.add_child(tuft_inst)
 	_grass_chunks.append(tuft_inst)
+
+
+func _add_fractal_branch(st_wood: SurfaceTool, st_leaf: SurfaceTool, start: Vector3, dir: Vector3, length: float, radius: float, depth: int, rng: RandomNumberGenerator) -> void:
+	var end_pt: Vector3 = start + dir * length
+	var up_ref: Vector3 = Vector3.UP if abs(dir.y) < 0.92 else Vector3.RIGHT
+	var side_a: Vector3 = dir.cross(up_ref).normalized() * radius
+	var side_b: Vector3 = dir.cross(side_a).normalized() * radius
+	var tip_scale: float = 0.62
+	var p0: Vector3 = start + side_a
+	var p1: Vector3 = start - side_a
+	var p2: Vector3 = start + side_b
+	var q0: Vector3 = end_pt + side_a * tip_scale
+	var q1: Vector3 = end_pt - side_a * tip_scale
+	var q2: Vector3 = end_pt + side_b * tip_scale
+	# Ucgen govde prizmasi (dusuk poligon)
+	for tri in [[p0, p1, q0], [p1, q1, q0], [p1, p2, q1], [p2, q2, q1], [p2, p0, q2], [p0, q0, q2]]:
+		st_wood.add_vertex(tri[0])
+		st_wood.add_vertex(tri[1])
+		st_wood.add_vertex(tri[2])
+	if depth <= 0:
+		# Uc dallara hafif yaprak tutami
+		var s: float = length * 0.95
+		var l0: Vector3 = end_pt + Vector3(0.0, s * 0.7, 0.0)
+		var l1: Vector3 = end_pt + Vector3(s * 0.65, -s * 0.15, s * 0.3)
+		var l2: Vector3 = end_pt + Vector3(-s * 0.65, -s * 0.15, s * 0.3)
+		var l3: Vector3 = end_pt + Vector3(0.0, -s * 0.1, -s * 0.7)
+		for ltri in [[l0, l1, l2], [l0, l2, l3], [l0, l3, l1]]:
+			st_leaf.add_vertex(ltri[0])
+			st_leaf.add_vertex(ltri[1])
+			st_leaf.add_vertex(ltri[2])
+		return
+	var branches: int = 2
+	for b in range(branches):
+		var yaw: float = rng.randf_range(0.0, TAU)
+		var tilt: float = rng.randf_range(0.42, 0.68)
+		var rot_axis: Vector3 = Vector3(cos(yaw), 0.0, sin(yaw)).normalized()
+		var new_dir: Vector3 = dir.rotated(rot_axis, tilt).normalized()
+		new_dir = (new_dir + Vector3(0.0, 0.25, 0.0)).normalized()
+		_add_fractal_branch(st_wood, st_leaf, end_pt, new_dir, length * 0.72, radius * 0.64, depth - 1, rng)
+
+
+func _build_fractal_trees(parent: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026
+	var st_wood := SurfaceTool.new()
+	st_wood.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_leaf := SurfaceTool.new()
+	st_leaf.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_add_fractal_branch(st_wood, st_leaf, Vector3.ZERO, Vector3.UP, 2.2, 0.28, 3, rng)
+	st_wood.generate_normals()
+	st_leaf.generate_normals()
+	var wood_mesh: ArrayMesh = st_wood.commit()
+	var leaf_mesh: ArrayMesh = st_leaf.commit()
+	var wood_mat := _get_mat("fractal_bark", Color(0.32, 0.22, 0.14))
+	var leaf_mat := _get_mat("fractal_leaf", Color(0.24, 0.48, 0.18))
+	var xforms: Array[Transform3D] = []
+	for i in range(18):
+		var ang: float = rng.randf_range(0.0, TAU)
+		var rad: float = rng.randf_range(26.0, 68.0)
+		var tx: float = cos(ang) * rad
+		var tz: float = sin(ang) * rad
+		if get_road_distance(tx, tz) < 6.0 or is_river_zone(tx, tz):
+			continue
+		var ty: float = get_terrain_height(tx, tz)
+		var sc: float = rng.randf_range(0.85, 1.35)
+		var b := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * sc)
+		xforms.append(Transform3D(b, Vector3(tx, ty - 0.15, tz)))
+	if not xforms.is_empty():
+		var w_inst: MultiMeshInstance3D = _add_multimesh(parent, wood_mesh, wood_mat, xforms)
+		w_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		w_inst.visibility_range_end = 110.0
+		var l_inst: MultiMeshInstance3D = _add_multimesh(parent, leaf_mesh, leaf_mat, xforms)
+		l_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		l_inst.visibility_range_end = 110.0
 
 
 func _build_han_otagi() -> void:
@@ -1029,6 +1103,7 @@ func _build_han_otagi() -> void:
 	_build_rock_clusters(han)
 	_populate_han_survival_props(han)
 	_build_camp_foliage_ring(han)
+	_build_fractal_trees(han)
 	_world_root.add_child(han)
 
 
@@ -1380,9 +1455,9 @@ void vertex() {
 void fragment() {
 	float n = fract(sin(dot(floor(inst_pos.xz * 2.0), vec2(12.9898, 78.233))) * 43758.5453);
 	float tip = clamp(inst_pos.y * 0.08 + 0.5, 0.0, 1.0);
-	vec3 olive = vec3(0.26, 0.34, 0.16);
-	vec3 dry_gold = vec3(0.55, 0.47, 0.23);
-	vec3 lush = vec3(0.32, 0.42, 0.19);
+	vec3 olive = vec3(0.24, 0.50, 0.16);
+	vec3 dry_gold = vec3(0.58, 0.62, 0.20);
+	vec3 lush = vec3(0.36, 0.66, 0.20);
 	vec3 base_c = mix(olive, dry_gold, n);
 	ALBEDO = mix(base_c, lush, tip * 0.25) * COLOR.rgb;
 	// Prosedurel Alpha Masking (3 yaprakli sivri bozkir otu silueti)
@@ -1392,7 +1467,7 @@ void fragment() {
 	float b3 = smoothstep(0.11 * (1.0 - h * 0.92), 0.0, abs(local_uv.x - 0.72 - h * 0.14));
 	float edge_n = fract(sin(dot(floor(local_uv * 24.0), vec2(12.9898, 78.233))) * 43758.5453) * 0.08;
 	float blade_mask = clamp(max(b1, max(b2, b3)) + edge_n - h * 0.18, 0.0, 1.0);
-	ALBEDO *= mix(0.68, 1.12, h);
+	ALBEDO *= mix(0.78, 1.24, h);
 	ALPHA = blade_mask;
 	ALPHA_SCISSOR_THRESHOLD = 0.38;
 	ROUGHNESS = 0.96;
@@ -1440,7 +1515,7 @@ func _build_chunked_multimeshes() -> void:
 			var min_z: float = -HALF_WORLD + float(cz) * chunk_size
 
 			var g_xforms: Array[Transform3D] = []
-			for gi: int in range(280):
+			for gi: int in range(95):
 				var gx: float = rng.randf_range(min_x, min_x + chunk_size)
 				var gz: float = rng.randf_range(min_z, min_z + chunk_size)
 				if get_road_distance(gx, gz) < 5.5 or is_river_zone(gx, gz):
@@ -1459,7 +1534,7 @@ func _build_chunked_multimeshes() -> void:
 				_grass_chunks.append(g_inst)
 
 			var s_xforms: Array[Transform3D] = []
-			for si: int in range(36):
+			for si: int in range(14):
 				var sx: float = rng.randf_range(min_x, min_x + chunk_size)
 				var sz: float = rng.randf_range(min_z, min_z + chunk_size)
 				if get_road_distance(sx, sz) < 7.0 or is_river_zone(sx, sz) or Vector2(sx, sz).length() < 23.0:

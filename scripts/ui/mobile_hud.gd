@@ -352,7 +352,7 @@ func _on_graphics_pressed() -> void:
 	_status_label.text = "Grafik: %s" % names[_graphics_preset]
 
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	if _player == null:
 		return
 	if event is InputEventScreenTouch:

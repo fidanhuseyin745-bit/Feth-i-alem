@@ -896,6 +896,53 @@ func _populate_han_survival_props(han: Node3D) -> void:
 	_place_survival_prop(han, "tree-tall.glb", Vector2(20.5, 16.0), 7.0, 300.0)
 
 
+func _build_camp_foliage_ring(parent: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 777
+	var g_mesh := PrismMesh.new()
+	g_mesh.size = Vector3(0.55, 1.05, 0.25)
+	var g_mat: Material = _make_foliage_shader_material()
+	var g_xforms: Array[Transform3D] = []
+	for i: int in range(320):
+		var ang: float = rng.randf_range(0.0, TAU)
+		var rad: float = rng.randf_range(20.5, 72.0)
+		var gx: float = cos(ang) * rad
+		var gz: float = sin(ang) * rad
+		if get_road_distance(gx, gz) < 4.8:
+			continue
+		var gy: float = get_terrain_height(gx, gz)
+		var sc: float = rng.randf_range(0.8, 1.5)
+		var b := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(sc, sc * rng.randf_range(0.75, 1.25), sc))
+		g_xforms.append(Transform3D(b, Vector3(gx, gy + 0.38 * sc, gz)))
+	if not g_xforms.is_empty():
+		var inst: MultiMeshInstance3D = _add_multimesh(parent, g_mesh, g_mat, g_xforms)
+		inst.visibility_range_end = 85.0
+		_grass_chunks.append(inst)
+
+	var s_mesh := SphereMesh.new()
+	s_mesh.radius = 0.65
+	s_mesh.height = 0.78
+	s_mesh.radial_segments = 6
+	s_mesh.rings = 3
+	var s_mat := _get_mat("steppe_shrub", Color(0.24, 0.31, 0.16))
+	var s_xforms: Array[Transform3D] = []
+	for j: int in range(42):
+		var ang2: float = rng.randf_range(0.0, TAU)
+		var rad2: float = rng.randf_range(22.0, 68.0)
+		var sx: float = cos(ang2) * rad2
+		var sz: float = sin(ang2) * rad2
+		if get_road_distance(sx, sz) < 5.5:
+			continue
+		var sy: float = get_terrain_height(sx, sz)
+		var ssc: float = rng.randf_range(0.7, 1.4)
+		var sb := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(ssc * 1.2, ssc * 0.8, ssc))
+		s_xforms.append(Transform3D(sb, Vector3(sx, sy + 0.25 * ssc, sz)))
+	if not s_xforms.is_empty():
+		var sinst: MultiMeshInstance3D = _add_multimesh(parent, s_mesh, s_mat, s_xforms)
+		sinst.visibility_range_end = 95.0
+		_grass_chunks.append(sinst)
+
+
 func _build_han_otagi() -> void:
 	var han := Node3D.new()
 	han.name = "HanOtagi"
@@ -915,6 +962,7 @@ func _build_han_otagi() -> void:
 	_build_supply_crates(han)
 	_build_rock_clusters(han)
 	_populate_han_survival_props(han)
+	_build_camp_foliage_ring(han)
 	_world_root.add_child(han)
 
 
@@ -1220,7 +1268,7 @@ func _build_chunked_multimeshes() -> void:
 	var chunk_size: float = WORLD_SIZE / float(CHUNK_COUNT)
 
 	var grass_mesh := PrismMesh.new()
-	grass_mesh.size = Vector3(0.28, 0.72, 0.14)
+	grass_mesh.size = Vector3(0.55, 1.05, 0.25)
 	var grass_mat: Material = _make_foliage_shader_material()
 	var shrub_mesh := SphereMesh.new()
 	shrub_mesh.radius = 0.55
@@ -1251,7 +1299,7 @@ func _build_chunked_multimeshes() -> void:
 			var min_z: float = -HALF_WORLD + float(cz) * chunk_size
 
 			var g_xforms: Array[Transform3D] = []
-			for gi: int in range(44):
+			for gi: int in range(280):
 				var gx: float = rng.randf_range(min_x, min_x + chunk_size)
 				var gz: float = rng.randf_range(min_z, min_z + chunk_size)
 				if get_road_distance(gx, gz) < 5.5 or is_river_zone(gx, gz):
@@ -1270,7 +1318,7 @@ func _build_chunked_multimeshes() -> void:
 				_grass_chunks.append(g_inst)
 
 			var s_xforms: Array[Transform3D] = []
-			for si: int in range(8):
+			for si: int in range(36):
 				var sx: float = rng.randf_range(min_x, min_x + chunk_size)
 				var sz: float = rng.randf_range(min_z, min_z + chunk_size)
 				if get_road_distance(sx, sz) < 7.0 or is_river_zone(sx, sz) or Vector2(sx, sz).length() < 23.0:

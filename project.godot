@@ -9,7 +9,6 @@ config/features=PackedStringArray("4.3", "GL Compatibility")
 [autoload]
 
 GameData="*res://scripts/core/game_data.gd"
-GameManager="*res://scenes/scripts/GameManager.gd"
 
 [display]
 
@@ -18,10 +17,6 @@ window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation="landscape"
-
-[editor_plugins]
-
-enabled=PackedStringArray("res://addons/gut/plugin.cfg")
 
 [rendering]
 
@@ -32,7 +27,7 @@ environment/defaults/default_clear_color=Color(0.10, 0.07, 0.02, 1)
 
 [android]
 
-package/unique_name="com.bozkirdestani.game"
-package/name="Bozkır Destanı"
-version/code=2
+package/unique_name="com.otuken.kokboru"
+package/name="ÖTÜKEN: Kök Börü"
+version/code=1
 version/name="1.0"

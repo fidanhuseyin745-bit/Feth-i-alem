@@ -458,42 +458,64 @@ func _build_terrain() -> void:
 
 
 func _build_distant_mountains() -> void:
-	var root := Node3D.new()
-	root.name = "UzakDaglar"
-	var rock_mat := _get_mat("mtn_rock", Color(0.85, 0.85, 0.85), Color(0, 0, 0), 0.0, "res://assets/textures/rock_color.jpg")
-	var snow_mat := _get_mat("mtn_snow", Color(0.76, 0.76, 0.78))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	for i: int in range(MOUNTAIN_COUNT):
-		var a: float = (TAU / float(MOUNTAIN_COUNT)) * float(i)
-		var r: float = MOUNTAIN_RING_RADIUS + float((i % 3) * 14)
-		var h: float = 44.0 + float((i * 11) % 32)
-		var rad: float = 34.0 + float((i * 7) % 16)
+	var segs: int = 64
+	var inner_r: float = MOUNTAIN_RING_RADIUS - 28.0
+	var peak_r: float = MOUNTAIN_RING_RADIUS + 20.0
+	var outer_r: float = MOUNTAIN_RING_RADIUS + 95.0
+	var base_y: float = -25.0
 
-		var cone := CylinderMesh.new()
-		cone.top_radius = 2.5
-		cone.bottom_radius = rad
-		cone.height = h
-		cone.radial_segments = 6
-		var m := MeshInstance3D.new()
-		m.mesh = cone
-		m.position = Vector3(cos(a) * r, h * 0.5, sin(a) * r)
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		m.material_override = rock_mat
-		root.add_child(m)
+	var rock_low := Color(0.27, 0.25, 0.23)
+	var rock_mid := Color(0.35, 0.32, 0.29)
+	var snow_col := Color(0.74, 0.74, 0.76)
 
-		var cap := CylinderMesh.new()
-		cap.top_radius = 1.2
-		cap.bottom_radius = rad * 0.34
-		cap.height = h * 0.26
-		cap.radial_segments = 6
-		var cm := MeshInstance3D.new()
-		cm.mesh = cap
-		cm.position = Vector3(cos(a) * r, h * 0.87, sin(a) * r)
-		cm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		cm.material_override = snow_mat
-		root.add_child(cm)
+	for i: int in range(segs):
+		var a0: float = (TAU / float(segs)) * float(i)
+		var a1: float = (TAU / float(segs)) * float(i + 1)
 
-	_world_root.add_child(root)
+		var h0: float = 34.0 + absf(sin(a0 * 5.0)) * 32.0 + absf(cos(a0 * 11.0)) * 18.0
+		var h1: float = 34.0 + absf(sin(a1 * 5.0)) * 32.0 + absf(cos(a1 * 11.0)) * 18.0
+
+		var in0 := Vector3(cos(a0) * inner_r, base_y, sin(a0) * inner_r)
+		var in1 := Vector3(cos(a1) * inner_r, base_y, sin(a1) * inner_r)
+		var pk0 := Vector3(cos(a0) * peak_r, h0, sin(a0) * peak_r)
+		var pk1 := Vector3(cos(a1) * peak_r, h1, sin(a1) * peak_r)
+		var out0 := Vector3(cos(a0) * outer_r, base_y, sin(a0) * outer_r)
+		var out1 := Vector3(cos(a1) * outer_r, base_y, sin(a1) * outer_r)
+
+		var c_pk0: Color = rock_mid.lerp(snow_col, clampf((h0 - 48.0) / 30.0, 0.0, 0.85))
+		var c_pk1: Color = rock_mid.lerp(snow_col, clampf((h1 - 48.0) / 30.0, 0.0, 0.85))
+
+		st.set_color(rock_low); st.add_vertex(in0)
+		st.set_color(c_pk0); st.add_vertex(pk0)
+		st.set_color(rock_low); st.add_vertex(in1)
+
+		st.set_color(rock_low); st.add_vertex(in1)
+		st.set_color(c_pk0); st.add_vertex(pk0)
+		st.set_color(c_pk1); st.add_vertex(pk1)
+
+		st.set_color(c_pk0); st.add_vertex(pk0)
+		st.set_color(rock_low); st.add_vertex(out0)
+		st.set_color(c_pk1); st.add_vertex(pk1)
+
+		st.set_color(c_pk1); st.add_vertex(pk1)
+		st.set_color(rock_low); st.add_vertex(out0)
+		st.set_color(rock_low); st.add_vertex(out1)
+
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "UzakDagSirasi"
+	mi.mesh = st.commit()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.98
+	mat.metallic = 0.0
+	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	mi.material_override = mat
+	_world_root.add_child(mi)
 
 
 func _normalize_glb_to_height(root: Node3D, target_height: float) -> void:

@@ -70,14 +70,14 @@ func _bake_map_texture() -> void:
 			elif road_d < 7.0:
 				col = Color(0.46, 0.39, 0.28, 1.0) # Toprak kervan yolu
 			elif wx < -110.0 and h > 3.0:
-				col = Color(0.38, 0.24, 0.19, 1.0) # Kızıl Kanyon
-			elif wx > 95.0:
-				col = Color(0.17, 0.23, 0.14, 1.0) # Doğu Kara Ormanı
+				var cs: float = clampf(h * 0.015, -0.06, 0.08)
+				col = Color(0.38, 0.24, 0.19, 1.0) + Color(cs, cs * 0.8, cs * 0.7, 0.0) # Kızıl Kanyon
 			elif h > 14.0:
 				col = Color(0.55, 0.54, 0.52, 1.0) # Yüksek dağ
 			else:
-				var shade: float = clampf(h * 0.015, -0.08, 0.10)
-				col = col + Color(shade, shade * 0.9, shade * 0.7, 0.0)
+				var forest_blend: float = clampf((wx - 90.0) / 80.0, 0.0, 1.0) * (0.5 + 0.5 * sin(wx * 0.07) * cos(wz * 0.07))
+				var shade: float = clampf(h * 0.018, -0.08, 0.10)
+				col = col.lerp(Color(0.18, 0.25, 0.14, 1.0), forest_blend * 0.65) + Color(shade, shade * 0.9, shade * 0.7, 0.0)
 			img.set_pixel(px, py, col)
 
 	_map_tex = ImageTexture.create_from_image(img)

@@ -120,6 +120,8 @@ const ROAD_SEGMENTS: Array[Array] = [
 
 
 func _ready() -> void:
+	add_child.call_deferred(load("res://scripts/world/sefer.gd").new())
+	add_child.call_deferred(load("res://scripts/world/kale.gd").new())
 	add_to_group("world_bootstrap")
 	_current_preset = initial_graphics_preset
 	if auto_build_on_ready:

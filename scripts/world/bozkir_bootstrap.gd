@@ -120,6 +120,7 @@ const ROAD_SEGMENTS: Array[Array] = [
 
 
 func _ready() -> void:
+	add_child.call_deferred(load("res://scripts/world/dunya.gd").new())
 	add_child.call_deferred(load("res://scripts/world/devlet.gd").new())
 	add_child.call_deferred(load("res://scripts/world/sefer.gd").new())
 	add_child.call_deferred(load("res://scripts/world/kale.gd").new())

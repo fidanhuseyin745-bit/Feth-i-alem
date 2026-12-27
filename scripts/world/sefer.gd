@@ -1,6 +1,6 @@
 extends Node3D
 
-const ASKER_SAYISI := 6  # FPS duserse azalt
+const ASKER_SAYISI := 0  # FPS duserse azalt
 const TOP_YERLERI := [Vector2(-6, -39), Vector2(6, -39)]
 
 class Asker extends CharacterBody3D:
@@ -9,6 +9,7 @@ class Asker extends CharacterBody3D:
     var gorsel: Node3D
     var pivot: Node3D
     var bekle := 0.0
+    var hasar := 8.0
 
     func _ready() -> void:
         add_to_group("allies")
@@ -56,7 +57,7 @@ class Asker extends CharacterBody3D:
         elif hedef and bekle <= 0.0:
             bekle = 1.5
             gorsel.play_once("attack", 0.6)
-            hedef.take_damage(8.0, Vector3.ZERO)
+            hedef.take_damage(hasar, Vector3.ZERO)
         if yol.length() > 0.3:
             pivot.rotation.y = lerp_angle(pivot.rotation.y, atan2(-yol.x, -yol.z), minf(1.0, 10.0 * delta))
 

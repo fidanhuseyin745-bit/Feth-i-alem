@@ -326,8 +326,11 @@ func _build_collision_and_visuals() -> void:
 	club.add_child(mace_head)
 	_apply_anime_toon(_visual_root)
 	visual = CharacterVisual.new()
-	add_child(visual)
-	visual.setup("res://assets/models/bandit_rogue.glb", 1.8, self, 180.0, 0.0, ["Knife_Offhand", "1H_Crossbow", "2H_Crossbow", "Throwable"])
+	_visual_root.add_child(visual)
+	var model_path := "res://assets/models/bandit_rogue.glb"
+	if enemy_type == EnemyType.TEPEGOZ_BOSS and ResourceLoader.exists("res://assets/models/tepegoz.glb"):
+		model_path = "res://assets/models/tepegoz.glb"
+	visual.setup(model_path, 1.8, _visual_root, 180.0, 0.0, ["Knife_Offhand", "1H_Crossbow", "2H_Crossbow", "Throwable"])
 
 
 
@@ -379,6 +382,8 @@ func _physics_process(delta: float) -> void:
 		_is_sleeping = true
 		velocity.x = 0.0
 		velocity.z = 0.0
+		if visual != null:
+			visual.update_locomotion(0.0)
 		return
 
 	if not is_on_floor():
@@ -409,12 +414,16 @@ func _physics_process(delta: float) -> void:
 		velocity.z = _knockback_velocity.z
 
 	move_and_slide()
+	if visual != null:
+		visual.update_locomotion(Vector2(velocity.x, velocity.z).length())
 
 
 func _try_melee_attack() -> void:
 	if _attack_timer > 0.0 or _target_player == null:
 		return
 	_attack_timer = attack_cooldown
+	if visual != null:
+		visual.play_once("attack", 0.7)
 	var push_dir: Vector3 = (_target_player.global_position - global_position).normalized()
 	if _target_player.has_method("take_damage"):
 		_target_player.call("take_damage", attack_damage, push_dir * (7.5 if enemy_type == EnemyType.TEPEGOZ_BOSS else 4.0))
@@ -429,6 +438,9 @@ func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
 	var kb_scale: float = 0.45 if enemy_type == EnemyType.TEPEGOZ_BOSS else 1.0
 	_knockback_velocity += knockback * kb_scale
 	_trigger_hit_flash()
+	if visual != null:
+		visual.flash()
+		visual.play_once("hit", 0.3)
 	enemy_damaged.emit(health, max_health)
 
 	if health <= 0.0:
@@ -490,4 +502,10 @@ func _die() -> void:
 			_game_data.call("add_resource", 4, kut_reward)
 
 	enemy_defeated.emit(enemy_type, xp_reward, gold_reward)
-	queue_free()
+	if visual == null:
+		queue_free()
+		return
+	collision_layer = 0
+	collision_mask = 0
+	visual.die()
+	get_tree().create_timer(1.5).timeout.connect(queue_free)

@@ -52,6 +52,7 @@ var stamina: float = 100.0
 var kut: int = 50
 var is_mounted: bool = false
 var is_blocking: bool = false
+var _shift_was: bool = false
 
 var _combo_step: int = 0
 var _combo_reset_timer: float = 0.0
@@ -497,7 +498,7 @@ func _build_collision_and_visuals() -> void:
 
 	visual = CharacterVisual.new()
 	_visual_root.add_child(visual)
-	visual.setup("res://assets/models/hero_knight.glb", 1.82, _visual_root, 180.0, -0.02)
+	visual.setup("res://assets/models/hero_knight.glb", 1.82, _visual_root, 180.0, 0.0, ["1H_Sword_Offhand", "2H_Sword", "Badge_Shield", "Rectangle_Shield", "Spike_Shield"])
 
 
 	# Tulpar (at) modeli
@@ -578,6 +579,7 @@ func _build_vfx() -> void:
 	slash_mesh.size = Vector3(2.4, 0.08, 0.65)
 	_slash_arc = MeshInstance3D.new()
 	_slash_arc.name = "AkkilicSlashFX"
+	_slash_arc.add_to_group("keep_visible")
 	_slash_arc.mesh = slash_mesh
 	_slash_arc.position = Vector3(0.0, 1.15, -1.55)
 	_slash_arc.visible = false
@@ -740,6 +742,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	_update_timers(delta)
+	if visual != null and visual.dead and health > 0.0:
+		visual.revive()
 	_update_blocking(delta)
 	_update_movement(delta)
 	_update_camera(delta)
@@ -766,8 +770,10 @@ func _update_timers(delta: float) -> void:
 
 func _update_blocking(delta: float) -> void:
 	var key_blocking: bool = Input.is_key_pressed(KEY_SHIFT)
-	if key_blocking != is_blocking and stamina > 0.0:
-		set_blocking(key_blocking)
+	if key_blocking != _shift_was:
+		_shift_was = key_blocking
+		if stamina > 0.0 or not key_blocking:
+			set_blocking(key_blocking)
 	if is_blocking:
 		stamina = maxf(0.0, stamina - STAMINA_COST_BLOCK_PER_SEC * delta)
 		if stamina <= 0.0:
@@ -878,7 +884,7 @@ func toggle_mount() -> void:
 
 func set_blocking(active: bool) -> void:
 	if visual != null:
-		visual.rotation_degrees.x = -8.0 if active else 0.0
+		visual.set_block(active)
 	if is_blocking == active:
 		return
 	is_blocking = active
@@ -887,11 +893,11 @@ func set_blocking(active: bool) -> void:
 
 
 func perform_akkilic_attack() -> bool:
-	if visual != null:
-		visual.play_once("attack", 0.48)
 	if _attack_cooldown_timer > 0.0 or stamina < STAMINA_COST_ATTACK:
 		return false
 	stamina = maxf(0.0, stamina - STAMINA_COST_ATTACK)
+	if visual != null:
+		visual.play_once("attack", 0.48)
 	_attack_cooldown_timer = AKKILIC_COOLDOWN
 	_combo_step = (_combo_step % AKKILIC_COMBO_MAX) + 1
 	_combo_reset_timer = AKKILIC_COMBO_RESET_TIME
@@ -993,6 +999,12 @@ func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
 	velocity += knockback
 	add_camera_shake(0.18 if is_blocking else 0.28)
 	stats_changed.emit(health, max_health, stamina, max_stamina, kut)
+	if visual != null:
+		if health <= 0.0:
+			visual.die()
+		elif not is_blocking:
+			visual.flash()
+			visual.play_once("hit", 0.35)
 	if health <= 0.0:
 		player_defeated.emit()
 

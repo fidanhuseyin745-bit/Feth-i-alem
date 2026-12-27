@@ -63,7 +63,7 @@ const OBA_DATA: Array[Dictionary] = [
 		"name": "Kızılkır Haydut Obası",
 		"faction": "Düşman Yağmacı",
 		"features": "Tahkimat, Yağma, Haydutlar",
-		"pos": Vector2(-145.0, 138.0),
+		"pos": Vector2(-145.0, 100.0),
 		"fast_travel": false,
 		"color": Color(0.68, 0.22, 0.18)
 	},
@@ -110,7 +110,7 @@ const ROAD_SEGMENTS: Array[Array] = [
 	[Vector2(0, 0), Vector2(0, -165)],
 	[Vector2(0, 0), Vector2(12, 145)],
 	[Vector2(12, 145), Vector2(128, 122)],
-	[Vector2(0, 0), Vector2(-145, 138)],
+	[Vector2(0, 0), Vector2(-145, 100)],
 	[Vector2(0, 0), Vector2(-188, -12)],
 	[Vector2(0, 0), Vector2(172, -42)]
 ]
@@ -696,7 +696,7 @@ func _build_all_obas_and_landmarks() -> void:
 	kizilkir.name = "KizilkirHaydutObasi"
 	for i: int in range(4):
 		var a: float = (TAU / 4.0) * float(i)
-		kizilkir.add_child(_build_yurt(Vector3(-145 + cos(a) * 12, 0, 138 + sin(a) * 12), 0.75, "roof_raider", Color(0.32, 0.16, 0.14)))
+		kizilkir.add_child(_build_yurt(Vector3(-145 + cos(a) * 12, 0, 100 + sin(a) * 12), 0.75, "roof_raider", Color(0.32, 0.16, 0.14)))
 	_world_root.add_child(kizilkir)
 
 	# 5. Ulukayın & Kam Obası (Kuzey)

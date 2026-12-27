@@ -32,7 +32,6 @@ const YADA_STORM_COOLDOWN: float = 8.0
 const YADA_STORM_RADIUS: float = 10.0
 const YADA_STORM_BASE_DAMAGE: int = 35
 
-const TOUCH_DRAG_SENSITIVITY: float = 0.0065
 const MAX_STAMINA_REGEN: float = 18.0
 const STAMINA_COST_ATTACK: float = 12.0
 const STAMINA_COST_BLOCK_PER_SEC: float = 8.0
@@ -49,6 +48,11 @@ var stamina: float = 100.0
 var kut: int = 50
 var is_mounted: bool = false
 var is_blocking: bool = false
+var is_dead: bool = false
+
+var _key_block_held: bool = false
+var _invulnerable_timer: float = 0.0
+var _since_hit: float = 99.0
 
 var _combo_step: int = 0
 var _combo_reset_timer: float = 0.0
@@ -61,11 +65,7 @@ var _cape_sway_time: float = 0.0
 
 var _camera_yaw: float = 0.0
 var _camera_pitch: float = -0.32
-var _active_touch_positions: Dictionary = {}
-var _move_touch_id: int = -1
-var _move_touch_origin: Vector2 = Vector2.ZERO
 var _move_touch_vector: Vector2 = Vector2.ZERO
-var _camera_touch_id: int = -1
 
 var _visual_root: Node3D
 var _tulpar_root: Node3D
@@ -94,6 +94,8 @@ func _ready() -> void:
 	_build_collision_and_visuals()
 	_build_vfx()
 	_sync_kut_from_game_data()
+	if _game_data != null:
+		_game_data.connect("resource_changed", _on_resource_changed)
 	stats_changed.emit(health, max_health, stamina, max_stamina, kut)
 
 
@@ -107,6 +109,28 @@ func _resolve_game_data() -> void:
 func _sync_kut_from_game_data() -> void:
 	if _game_data != null and _game_data.has_method("get_resource"):
 		kut = int(_game_data.call("get_resource", 4))
+
+
+func _on_resource_changed(resource_type: int, new_value: int, _delta: int) -> void:
+	if resource_type == 4:
+		kut = new_value
+		stats_changed.emit(health, max_health, stamina, max_stamina, kut)
+
+
+func heal(amount: float) -> void:
+	health = minf(max_health, health + amount)
+	stats_changed.emit(health, max_health, stamina, max_stamina, kut)
+
+
+func revive(at: Vector3) -> void:
+	is_dead = false
+	health = max_health
+	stamina = max_stamina
+	velocity = Vector3.ZERO
+	global_position = at
+	_invulnerable_timer = 2.0
+	_visual_root.rotation.z = 0.0
+	stats_changed.emit(health, max_health, stamina, max_stamina, kut)
 
 
 func _make_material(albedo: Color, roughness: float = 0.85, metallic: float = 0.05, emission: Color = Color(0, 0, 0), emission_energy: float = 0.0) -> StandardMaterial3D:
@@ -411,13 +435,13 @@ func _build_collision_and_visuals() -> void:
 		Vector3(0.28, 0.35, 0.75)
 	]
 	for leg_pos: Vector3 in leg_offsets:
-		var leg_mesh := CylinderMesh.new()
-		leg_mesh.top_radius = 0.10
-		leg_mesh.bottom_radius = 0.07
-		leg_mesh.height = 0.72
-		leg_mesh.radial_segments = 6
+		var hoof_mesh := CylinderMesh.new()
+		hoof_mesh.top_radius = 0.10
+		hoof_mesh.bottom_radius = 0.07
+		hoof_mesh.height = 0.72
+		hoof_mesh.radial_segments = 6
 		var leg := MeshInstance3D.new()
-		leg.mesh = leg_mesh
+		leg.mesh = hoof_mesh
 		leg.position = leg_pos
 		leg.material_override = horse_mat
 		_tulpar_root.add_child(leg)
@@ -501,34 +525,9 @@ func _build_camera_rig() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventScreenTouch:
-		var touch := event as InputEventScreenTouch
-		var viewport_w: float = get_viewport().get_visible_rect().size.x
-		if touch.pressed:
-			_active_touch_positions[touch.index] = touch.position
-			if touch.position.x < viewport_w * 0.5 and _move_touch_id == -1:
-				_move_touch_id = touch.index
-				_move_touch_origin = touch.position
-				_move_touch_vector = Vector2.ZERO
-			elif _camera_touch_id == -1:
-				_camera_touch_id = touch.index
-		else:
-			_active_touch_positions.erase(touch.index)
-			if touch.index == _move_touch_id:
-				_move_touch_id = -1
-				_move_touch_vector = Vector2.ZERO
-			if touch.index == _camera_touch_id:
-				_camera_touch_id = -1
-	elif event is InputEventScreenDrag:
-		var drag := event as InputEventScreenDrag
-		_active_touch_positions[drag.index] = drag.position
-		if drag.index == _move_touch_id:
-			var delta_vec: Vector2 = (drag.position - _move_touch_origin) / 80.0
-			_move_touch_vector = delta_vec.limit_length(1.0)
-		elif drag.index == _camera_touch_id:
-			_camera_yaw -= drag.relative.x * TOUCH_DRAG_SENSITIVITY
-			_camera_pitch = clampf(_camera_pitch - drag.relative.y * TOUCH_DRAG_SENSITIVITY, -0.78, 0.25)
-	elif event is InputEventKey and event.pressed and not event.echo:
+	if is_dead:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
 		var key_event := event as InputEventKey
 		if key_event.keycode == KEY_R:
 			toggle_mount()
@@ -541,7 +540,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if is_dead:
+		velocity = Vector3(0.0, velocity.y - GRAVITY * delta, 0.0)
+		move_and_slide()
+		return
 	_update_timers(delta)
+	_invulnerable_timer = maxf(0.0, _invulnerable_timer - delta)
+	_since_hit += delta
+	if _since_hit > 4.0 and health < max_health:
+		heal(5.0 * delta)
 	_update_blocking(delta)
 	_update_movement(delta)
 	_update_camera(delta)
@@ -568,8 +575,9 @@ func _update_timers(delta: float) -> void:
 
 func _update_blocking(delta: float) -> void:
 	var key_blocking: bool = Input.is_key_pressed(KEY_SHIFT)
-	if key_blocking != is_blocking and stamina > 0.0:
-		set_blocking(key_blocking)
+	if key_blocking != _key_block_held:
+		_key_block_held = key_blocking
+		set_blocking(key_blocking and stamina > 0.0)
 	if is_blocking:
 		stamina = maxf(0.0, stamina - STAMINA_COST_BLOCK_PER_SEC * delta)
 		if stamina <= 0.0:
@@ -669,12 +677,12 @@ func set_blocking(active: bool) -> void:
 	if is_blocking == active:
 		return
 	is_blocking = active
-	_shield_mesh.position = Vector3(0.0, 1.18, -0.62) if active else Vector3(-0.54, 1.12, -0.25)
+	_shield_mesh.position = Vector3(0.0, 1.18, -0.62) if active else Vector3(-0.42, 1.06, -0.22)
 	block_state_changed.emit(is_blocking)
 
 
 func perform_akkilic_attack() -> bool:
-	if _attack_cooldown_timer > 0.0 or stamina < STAMINA_COST_ATTACK:
+	if is_dead or _attack_cooldown_timer > 0.0 or stamina < STAMINA_COST_ATTACK:
 		return false
 	stamina = maxf(0.0, stamina - STAMINA_COST_ATTACK)
 	_attack_cooldown_timer = AKKILIC_COOLDOWN
@@ -693,6 +701,11 @@ func perform_akkilic_attack() -> bool:
 		_slash_arc.rotation_degrees = Vector3(0.0, float(_combo_step - 2) * 18.0, float(_combo_step) * 12.0)
 		_slash_fx_timer = 0.16
 	add_camera_shake(0.10 + float(_combo_step) * 0.03)
+	var aim: Node3D = _find_nearest_enemy(AKKILIC_RANGE + 1.5)
+	if aim != null:
+		var to: Vector3 = aim.global_position - global_position
+		_visual_root.rotation.y = atan2(-to.x, -to.z)
+		_tulpar_root.rotation.y = _visual_root.rotation.y
 	_apply_melee_damage(total_damage)
 	akkilic_attack_performed.emit(_combo_step, total_damage)
 	stats_changed.emit(health, max_health, stamina, max_stamina, kut)
@@ -708,7 +721,7 @@ func _apply_melee_damage(damage: int) -> void:
 		var enemy := enemy_node as Node3D
 		var offset: Vector3 = enemy.global_position - global_position
 		var dist: float = offset.length()
-		if dist > AKKILIC_RANGE:
+		if dist > AKKILIC_RANGE + float(enemy.call("reach_bonus")):
 			continue
 		var dir: Vector3 = offset.normalized()
 		if forward.dot(dir) >= -0.25 and enemy.has_method("take_damage"):
@@ -716,7 +729,7 @@ func _apply_melee_damage(damage: int) -> void:
 
 
 func fire_islikli_ok() -> bool:
-	if _arrow_cooldown_timer > 0.0 or stamina < STAMINA_COST_ARROW:
+	if is_dead or _arrow_cooldown_timer > 0.0 or stamina < STAMINA_COST_ARROW:
 		return false
 	if _game_data != null and _game_data.has_method("fire_islikli_ok"):
 		var fired: bool = bool(_game_data.call("fire_islikli_ok", 1))
@@ -731,8 +744,7 @@ func fire_islikli_ok() -> bool:
 	var direction: Vector3 = -_visual_root.global_transform.basis.z
 	if target != null:
 		direction = (target.global_position - global_position).normalized()
-		if target.has_method("take_damage"):
-			target.call("take_damage", 20, direction * 4.0)
+		_launch_arrow(origin, target, direction * 4.0)
 		alp_rally_requested.emit(target, target.global_position)
 	else:
 		alp_rally_requested.emit(null, origin + direction * 12.0)
@@ -743,8 +755,25 @@ func fire_islikli_ok() -> bool:
 	return true
 
 
+func _launch_arrow(origin: Vector3, target: Node3D, knockback: Vector3) -> void:
+	var box := BoxMesh.new()
+	box.size = Vector3(0.08, 0.08, 0.9)
+	var arrow := MeshInstance3D.new()
+	arrow.mesh = box
+	arrow.material_override = _make_material(Color(1.0, 0.85, 0.45), 0.4, 0.0, Color(1.0, 0.75, 0.3), 2.0)
+	get_parent().add_child(arrow)
+	var goal: Vector3 = target.global_position + Vector3(0.0, 1.1, 0.0)
+	arrow.look_at_from_position(origin, goal, Vector3.UP)
+	var tween := arrow.create_tween()
+	tween.tween_property(arrow, "global_position", goal, origin.distance_to(goal) / 55.0)
+	tween.tween_callback(func() -> void:
+		if is_instance_valid(target) and target.is_in_group("enemies"):
+			target.call("take_damage", 20, knockback)
+		arrow.queue_free())
+
+
 func activate_yada_storm() -> bool:
-	if _yada_cooldown_timer > 0.0:
+	if is_dead or _yada_cooldown_timer > 0.0:
 		return false
 	if _game_data != null and _game_data.has_method("use_yada_stone"):
 		var ok: bool = bool(_game_data.call("use_yada_stone", "firtina"))
@@ -773,12 +802,20 @@ func activate_yada_storm() -> bool:
 
 
 func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
+	if is_dead or _invulnerable_timer > 0.0:
+		return
+	_since_hit = 0.0
 	var final_damage: float = amount * (BLOCK_DAMAGE_MULTIPLIER if is_blocking else 1.0)
 	health = maxf(0.0, health - final_damage)
 	velocity += knockback
 	add_camera_shake(0.18 if is_blocking else 0.28)
 	stats_changed.emit(health, max_health, stamina, max_stamina, kut)
 	if health <= 0.0:
+		is_dead = true
+		set_blocking(false)
+		_move_touch_vector = Vector2.ZERO
+		_dust_particles.emitting = false
+		_visual_root.rotation.z = 1.4
 		player_defeated.emit()
 
 

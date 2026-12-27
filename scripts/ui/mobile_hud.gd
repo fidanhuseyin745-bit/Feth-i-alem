@@ -5,6 +5,8 @@ extends CanvasLayer
 ## Tüm UI düğümleri kodla, ekran boyutuna uyumlu (responsive) olarak oluşturulur.
 
 const WorldMapScript = preload("res://scripts/ui/world_map.gd")
+const ConquestUIScript = preload("res://scripts/ui/conquest_ui.gd")
+const BLESSING_COOLDOWN: float = 30.0
 
 @export var player_path: NodePath
 @export var game_data_node_path: NodePath = NodePath("/root/GameData")
@@ -45,6 +47,7 @@ var _btn_tulpar: Button
 var _btn_yada: Button
 var _btn_blessing: Button
 var _shield_pressed: bool = false
+var _blessing_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -53,6 +56,31 @@ func _ready() -> void:
 	_build_ui()
 	_connect_player_signals()
 	_refresh_initial_bars()
+	_attach_conquest_ui.call_deferred()
+
+
+func _attach_conquest_ui() -> void:
+	var manager: Node = get_tree().get_first_node_in_group("conquest")
+	if manager == null:
+		return
+	var ui: Control = ConquestUIScript.new()
+	_root.add_child(ui)
+	# Tam ekran harita her şeyin üstünde kalsın
+	if _world_map != null:
+		_root.move_child(ui, _world_map.get_index())
+	ui.call("setup", self, manager, _game_data)
+	manager.call("_refresh_objective")
+
+
+func show_message(text: String) -> void:
+	_status_label.text = text
+
+
+func release_controls() -> void:
+	_joystick_touch_id = -1
+	_camera_touch_id = -1
+	_reset_joystick()
+	_on_shield_up()
 
 
 func _resolve_references() -> void:
@@ -320,16 +348,15 @@ func _process(delta: float) -> void:
 		_fps_timer = 0.0
 		if _fps_label != null:
 			_fps_label.text = "FPS: %d" % Engine.get_frames_per_second()
-		if _status_label != null and _player is Node3D:
-			var pp: Vector3 = (_player as Node3D).global_position
-			var cam: Camera3D = get_viewport().get_camera_3d()
-			var cname: String = cam.name if cam != null else "YOK"
-			_status_label.text = "P:(%.0f,%.0f,%.0f) C:%d %s" % [pp.x, pp.y, pp.z, _player.get_child_count(), cname]
-
 	if _region_timer > 0.0:
 		_region_timer = maxf(0.0, _region_timer - delta)
 		if _region_timer == 0.0 and _region_label != null:
 			_region_label.visible = false
+
+	if _blessing_timer > 0.0:
+		_blessing_timer = maxf(0.0, _blessing_timer - delta)
+		_btn_blessing.text = "Lütuf %d" % ceili(_blessing_timer) if _blessing_timer > 0.0 else "Tanrı Lütfu"
+		_btn_blessing.disabled = _blessing_timer > 0.0
 
 	_region_check_timer += delta
 	if _region_check_timer >= 0.5:
@@ -463,14 +490,11 @@ func _on_yada_pressed() -> void:
 
 
 func _on_blessing_pressed() -> void:
-	if _game_data != null:
-		if _game_data.has_method("add_deity_favor"):
-			_game_data.call("add_deity_favor", 0, 5)
-		if _game_data.has_method("add_resource"):
-			var new_kut: int = int(_game_data.call("add_resource", 4, 8))
-			if _player != null:
-				_player.set("kut", new_kut)
-				_refresh_initial_bars()
-		if _game_data.has_method("cleanse_erlik_curse"):
-			_game_data.call("cleanse_erlik_curse", 1)
-	_status_label.text = "Kök Tengri lütfu yükseldi (+8 Kut)!"
+	if _blessing_timer > 0.0 or _game_data == null or _player == null or bool(_player.get("is_dead")):
+		return
+	_blessing_timer = BLESSING_COOLDOWN
+	_game_data.call("add_deity_favor", 0, 5)
+	_game_data.call("add_resource", 4, 8)
+	_game_data.call("cleanse_erlik_curse", 1)
+	_player.call("heal", 35.0)
+	_status_label.text = "Kök Tengri lütfu: +35 can, +8 Kut"

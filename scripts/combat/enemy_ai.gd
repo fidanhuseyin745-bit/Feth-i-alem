@@ -7,7 +7,9 @@ extends CharacterBody3D
 
 enum EnemyType {
 	BOZKIR_HAYDUDU,
-	TEPEGOZ_BOSS
+	TEPEGOZ_BOSS,
+	AKINCI,
+	KOMUTAN
 }
 
 signal enemy_damaged(current_health: float, max_health: float)
@@ -35,6 +37,9 @@ var kut_reward: int = 4
 
 var _is_sleeping: bool = false
 var _is_dead: bool = false
+var _slam_timer: float = 3.0
+var _slam_windup: float = 0.0
+var _slam_ring: MeshInstance3D
 var _attack_timer: float = 0.0
 var _hit_flash_timer: float = 0.0
 var _knockback_velocity: Vector3 = Vector3.ZERO
@@ -55,7 +60,7 @@ func _ready() -> void:
 
 func _configure_stats_for_type() -> void:
 	if enemy_type == EnemyType.TEPEGOZ_BOSS:
-		max_health = 260.0
+		max_health = 600.0
 		move_speed = 3.1
 		attack_range = 3.6
 		attack_damage = 26.0
@@ -64,6 +69,23 @@ func _configure_stats_for_type() -> void:
 		gold_reward = 95
 		kut_reward = 20
 		_base_albedo = Color(0.36, 0.32, 0.30)
+	elif enemy_type == EnemyType.AKINCI:
+		max_health = 45.0
+		move_speed = 5.6
+		attack_damage = 8.0
+		attack_cooldown = 1.2
+		xp_reward = 30
+		gold_reward = 18
+	elif enemy_type == EnemyType.KOMUTAN:
+		max_health = 170.0
+		move_speed = 3.6
+		attack_range = 2.8
+		attack_damage = 18.0
+		attack_cooldown = 1.7
+		xp_reward = 90
+		gold_reward = 60
+		kut_reward = 10
+		_base_albedo = Color(0.40, 0.14, 0.12)
 	else:
 		max_health = 60.0
 		move_speed = 4.2
@@ -152,7 +174,7 @@ func _optimize_glb_node(node: Node) -> void:
 
 
 func _build_collision_and_visuals() -> void:
-	var scale_factor: float = 1.9 if enemy_type == EnemyType.TEPEGOZ_BOSS else 1.0
+	var scale_factor: float = _size_factor()
 
 	if not has_node("CollisionShape3D"):
 		var col := CollisionShape3D.new()
@@ -169,7 +191,9 @@ func _build_collision_and_visuals() -> void:
 	_visual_root.scale = Vector3.ONE * scale_factor
 	add_child(_visual_root)
 
-	if enemy_type == EnemyType.BOZKIR_HAYDUDU:
+	if enemy_type != EnemyType.TEPEGOZ_BOSS:
+		if enemy_type == EnemyType.KOMUTAN:
+			_add_crest()
 		var glb_enemy: Node3D = _try_load_enemy_glb("res://assets/models/enemy.glb", 1.85)
 		if glb_enemy != null:
 			_visual_root.add_child(glb_enemy)
@@ -297,6 +321,66 @@ func _build_collision_and_visuals() -> void:
 		club.add_child(mace_head)
 
 
+func _size_factor() -> float:
+	match enemy_type:
+		EnemyType.TEPEGOZ_BOSS:
+			return 1.9
+		EnemyType.KOMUTAN:
+			return 1.4
+		EnemyType.AKINCI:
+			return 0.85
+	return 1.0
+
+
+func reach_bonus() -> float:
+	return (_size_factor() - 1.0) if _size_factor() > 1.0 else 0.0
+
+
+func _add_crest() -> void:
+	var box := BoxMesh.new()
+	box.size = Vector3(0.14, 0.45, 0.5)
+	var crest := MeshInstance3D.new()
+	crest.mesh = box
+	crest.position = Vector3(0.0, 2.15, 0.0)
+	crest.material_override = _make_material(Color(0.8, 0.12, 0.08), 0.9, 0.0, Color(0.6, 0.05, 0.02), 1.0)
+	_visual_root.add_child(crest)
+
+
+# Tepegöz öfkesi: canı yarıya inince uyarı halkası çizip yeri döver
+func _update_slam(delta: float, dist: float) -> bool:
+	if enemy_type != EnemyType.TEPEGOZ_BOSS or health > max_health * 0.5:
+		return false
+	if _slam_windup > 0.0:
+		_slam_windup -= delta
+		if _slam_windup <= 0.0:
+			_slam_ring.visible = false
+			if dist <= 7.0 and _target_player.has_method("take_damage"):
+				var push: Vector3 = (_target_player.global_position - global_position).normalized()
+				_target_player.call("take_damage", 45.0, push * 12.0)
+		return true
+	_slam_timer -= delta
+	if _slam_timer > 0.0 or dist > 9.0:
+		return false
+	_slam_timer = 6.0
+	_slam_windup = 1.2
+	if _slam_ring == null:
+		var disc := CylinderMesh.new()
+		disc.top_radius = 7.0
+		disc.bottom_radius = 7.0
+		disc.height = 0.1
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(1.0, 0.15, 0.05, 0.4)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_slam_ring = MeshInstance3D.new()
+		_slam_ring.mesh = disc
+		_slam_ring.material_override = mat
+		_slam_ring.position = Vector3(0.0, 0.3, 0.0)
+		add_child(_slam_ring)
+	_slam_ring.visible = true
+	return true
+
+
 func _physics_process(delta: float) -> void:
 	if _is_dead:
 		return
@@ -331,7 +415,13 @@ func _physics_process(delta: float) -> void:
 
 	_knockback_velocity = _knockback_velocity.move_toward(Vector3.ZERO, 16.0 * delta)
 
-	if dist <= aggro_distance:
+	if _update_slam(delta, dist):
+		velocity.x = 0.0
+		velocity.z = 0.0
+		move_and_slide()
+		return
+
+	if dist <= aggro_distance and not bool(_target_player.get("is_dead")):
 		var to_player: Vector3 = _target_player.global_position - global_position
 		to_player.y = 0.0
 		var dir: Vector3 = to_player.normalized()
@@ -371,6 +461,10 @@ func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
 	var kb_scale: float = 0.45 if enemy_type == EnemyType.TEPEGOZ_BOSS else 1.0
 	_knockback_velocity += knockback * kb_scale
 	_trigger_hit_flash()
+	if _body_material == null:
+		var tween := create_tween()
+		_visual_root.scale = Vector3.ONE * _size_factor() * 1.15
+		tween.tween_property(_visual_root, "scale", Vector3.ONE * _size_factor(), HIT_FLASH_DURATION)
 	enemy_damaged.emit(health, max_health)
 
 	if health <= 0.0:
@@ -393,7 +487,6 @@ func _spawn_death_particles() -> void:
 		return
 	var fx := CPUParticles3D.new()
 	fx.name = "SoulDispersionFX"
-	fx.global_position = global_position + Vector3(0.0, 1.2, 0.0)
 	fx.emitting = true
 	fx.one_shot = true
 	fx.explosiveness = 0.85
@@ -414,6 +507,7 @@ func _spawn_death_particles() -> void:
 	fx.mesh = dot
 	fx.material_override = _make_material(Color(0.55, 0.86, 1.0), 0.25, 0.0, Color(0.38, 0.78, 1.0), 2.8)
 	parent_node.add_child(fx)
+	fx.global_position = global_position + Vector3(0.0, 1.2, 0.0)
 	fx.finished.connect(fx.queue_free)
 
 

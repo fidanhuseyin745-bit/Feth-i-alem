@@ -3,7 +3,7 @@ extends Node3D
 ## Animasyonlu karakter modeli (KayKit, CC0): yükleme, ölçekleme, animasyon ve ucuz yuvarlak gölge.
 
 const LOOPS: Array[String] = ["Idle", "Running_A", "Walking_A", "Blocking"]
-const SOURCE_HEIGHT: float = 2.45
+const SOURCE_HEIGHT: float = 2.15
 
 static var _shadow_mesh: QuadMesh
 
@@ -23,7 +23,6 @@ func setup(model: String, height: float, tint: Color = Color.WHITE, with_shadow:
 	anim = inst.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 	skeleton = inst.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	mesh_node = inst.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
-	mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var source := mesh_node.get_active_material(0) as BaseMaterial3D
 	if source != null:
 		var mat := source.duplicate() as BaseMaterial3D
@@ -37,6 +36,12 @@ func setup(model: String, height: float, tint: Color = Color.WHITE, with_shadow:
 			anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	if with_shadow:
 		add_child(make_shadow(height * 0.55))
+	# Ekranda görünmeyen karakterin animasyonu durur
+	var notifier := VisibleOnScreenNotifier3D.new()
+	notifier.aabb = AABB(Vector3(-height, 0.0, -height), Vector3(height * 2.0, height * 1.5, height * 2.0))
+	add_child(notifier)
+	notifier.screen_entered.connect(func() -> void: anim.active = true)
+	notifier.screen_exited.connect(func() -> void: anim.active = false)
 	anim.play("Idle")
 
 

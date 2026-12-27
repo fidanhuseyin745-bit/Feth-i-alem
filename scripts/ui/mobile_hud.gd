@@ -211,6 +211,14 @@ func _build_fps_and_status() -> void:
 	_btn_graphics.pressed.connect(_on_graphics_pressed)
 	_root.add_child(_btn_graphics)
 
+	var btn_sound: Button = _btn_graphics.duplicate(0)
+	btn_sound.name = "SoundButton"
+	btn_sound.offset_left = -246.0
+	btn_sound.offset_right = -136.0
+	btn_sound.text = "Ses: Kapalı" if Sfx.muted else "Ses: Açık"
+	btn_sound.pressed.connect(func() -> void: btn_sound.text = "Ses: Kapalı" if Sfx.toggle_mute() else "Ses: Açık")
+	_root.add_child(btn_sound)
+
 	_status_label = Label.new()
 	_status_label.name = "StatusLabel"
 	_status_label.anchor_left = 0.5
@@ -372,7 +380,7 @@ func _process(delta: float) -> void:
 
 func _on_graphics_pressed() -> void:
 	_graphics_preset = (_graphics_preset + 1) % 3
-	var names: Array[String] = ["Hızlı", "Dengeli", "Güzel"]
+	var names: Array[String] = ["Akıcı", "Dengeli", "Güzel"]
 	_btn_graphics.text = names[_graphics_preset]
 	if _world_bootstrap != null and _world_bootstrap.has_method("apply_graphics_preset"):
 		_world_bootstrap.call("apply_graphics_preset", _graphics_preset)

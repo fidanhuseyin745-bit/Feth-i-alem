@@ -30,3 +30,6 @@ assets/kk/ — KayKit (Kay Lousberg, www.kaylousberg.com), CC0:
   mete, alp, haydut, akinci, komutan, tepegoz: Adventurers Character Pack 1.0 (Blender'da tek parçaya birleştirildi)
   agac_*, kaya, cadir, silahlik, sandik, fici, hedef, kule: Medieval Hexagon Pack 1.0
   yurt_*, sancak_*, ot, kaya_sutun: bu proje için Blender'da üretildi
+
+assets/kk/cam_a, cam_b, mese, hus, cali (+ _uzak): Quaternius "Nature Pack" (CC0), Blender ile sadelestirildi.
+assets/ses/*.wav: bu proje icin sentezlendi.

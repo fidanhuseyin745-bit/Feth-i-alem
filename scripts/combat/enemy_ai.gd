@@ -18,6 +18,7 @@ signal enemy_attacked(target: Node3D, damage: float)
 
 const GRAVITY: float = 24.0
 const CharModel = preload("res://scripts/core/char_model.gd")
+const Fx = preload("res://scripts/core/fx.gd")
 # EnemyType sırasıyla: model, boy, renk tonu
 const LOOKS: Array[Array] = [
 	["haydut", 2.0, Color(1.0, 0.78, 0.72)],
@@ -156,19 +157,19 @@ func _add_single_eye() -> void:
 	holder.bone_name = "head"
 	_model.skeleton.add_child(holder)
 	var sphere := SphereMesh.new()
-	sphere.radius = 0.2
-	sphere.height = 0.4
+	sphere.radius = 0.13
+	sphere.height = 0.26
 	sphere.radial_segments = 10
 	sphere.rings = 5
 	var white := MeshInstance3D.new()
 	white.mesh = sphere
-	white.position = Vector3(0.0, 0.5, 0.55)
+	white.position = Vector3(0.0, 0.3, 0.27)
 	white.material_override = _make_material(Color(1.0, 0.95, 0.8), 0.6, 0.0, Color(1.0, 0.85, 0.4), 0.8)
 	holder.add_child(white)
 	var pupil := MeshInstance3D.new()
 	pupil.mesh = sphere
 	pupil.scale = Vector3.ONE * 0.5
-	pupil.position = Vector3(0.0, 0.5, 0.71)
+	pupil.position = Vector3(0.0, 0.3, 0.37)
 	pupil.material_override = _make_material(Color(0.8, 0.05, 0.02), 0.4, 0.0, Color(1.0, 0.1, 0.05), 2.0)
 	holder.add_child(pupil)
 
@@ -196,6 +197,11 @@ func _update_slam(delta: float, dist: float) -> bool:
 		_slam_windup -= delta
 		if _slam_windup <= 0.0:
 			_slam_ring.visible = false
+			Fx.shock_ring(get_parent(), global_position, 7.5, Color(1.0, 0.55, 0.2, 0.9))
+			Fx.sparks(get_parent(), global_position + Vector3(0.0, 0.3, 0.0), Color(0.6, 0.4, 0.25), 24, 9.0)
+			Sfx.play("toprak", 0.0, 0.05)
+			if _target_player.has_method("add_camera_shake"):
+				_target_player.call("add_camera_shake", 0.4)
 			if dist <= 7.0 and _target_player.has_method("take_damage"):
 				var push: Vector3 = (_target_player.global_position - global_position).normalized()
 				_target_player.call("take_damage", 45.0, push * 12.0)
@@ -301,6 +307,10 @@ func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
 	var kb_scale: float = 0.45 if enemy_type == EnemyType.TEPEGOZ_BOSS else 1.0
 	_knockback_velocity += knockback * kb_scale
 	_model.flash()
+	var chest: Vector3 = global_position + Vector3(0.0, 1.2 * _size_factor(), 0.0)
+	Fx.damage_number(get_parent(), chest + Vector3(0.0, 0.8, 0.0), int(amount))
+	Fx.sparks(get_parent(), chest, Color(1.0, 0.75, 0.3), 8)
+	Sfx.play("vurus", -5.0, 0.15)
 	if enemy_type != EnemyType.TEPEGOZ_BOSS and amount >= 15.0:
 		_model.act("Hit_A", 0.3)
 	enemy_damaged.emit(health, max_health)
@@ -358,6 +368,7 @@ func _die() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	_model.hold("Death_A")
+	Sfx.play("olum", -6.0, 0.15)
 	if _slam_ring != null:
 		_slam_ring.visible = false
 	get_tree().create_timer(1.6).timeout.connect(queue_free)

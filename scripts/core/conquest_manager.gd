@@ -146,6 +146,7 @@ func _conquer(camp: Dictionary) -> void:
 			_game_data.call("add_ongun", str(camp["ongun"]))
 	message.emit("%s FETHEDİLDİ!  +%d altın" % [camp["name"], camp["gold"]])
 	boss_cleared.emit()
+	Sfx.play("zafer", -2.0, 0.0)
 	if str(camp["id"]) == "tepegoz":
 		won = true
 		victory.emit()
@@ -222,6 +223,7 @@ func buy(item: String) -> String:
 		return "Yada Taşı zaten dolu."
 	if not bool(_game_data.call("spend_resource", 0, int(prices[item]))):
 		return "Altın yetmiyor (%d gerekli)." % int(prices[item])
+	Sfx.play("altin")
 	var result: String = ""
 	match item:
 		"heal":

@@ -15,6 +15,7 @@ signal alp_rally_requested(target_enemy: Node3D, alert_position: Vector3)
 signal player_defeated
 
 const CharModel = preload("res://scripts/core/char_model.gd")
+const Fx = preload("res://scripts/core/fx.gd")
 
 const GRAVITY: float = 24.0
 const FOOT_SPEED: float = 6.8
@@ -71,6 +72,7 @@ var _move_touch_vector: Vector2 = Vector2.ZERO
 var _visual_root: Node3D
 var _tulpar_root: Node3D
 var _model: CharModel
+var _step_timer: float = 0.0
 var _horse_anim: AnimationPlayer
 var _slash_arc: MeshInstance3D
 var _dust_particles: CPUParticles3D
@@ -172,7 +174,6 @@ func _build_horse() -> void:
 	var box := AABB()
 	for node: Node in horse.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if mi.name.begins_with("Icosphere"):
 			mi.visible = false
 			continue
@@ -259,7 +260,11 @@ func _build_vfx() -> void:
 	dust_mesh.radius = 0.5
 	dust_mesh.height = 1.0
 	_dust_particles.mesh = dust_mesh
-	_dust_particles.material_override = _make_material(Color(0.76, 0.66, 0.48), 0.95, 0.0)
+	var dust_material := _make_material(Color(0.55, 0.46, 0.32, 0.4), 1.0, 0.0)
+	dust_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dust_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_dust_particles.material_override = dust_material
+	_dust_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_dust_particles)
 
 	# Yada Taşı fırtına parçacıkları
@@ -269,7 +274,7 @@ func _build_vfx() -> void:
 	_storm_particles.emitting = false
 	_storm_particles.one_shot = true
 	_storm_particles.explosiveness = 0.65
-	_storm_particles.amount = 48
+	_storm_particles.amount = 90
 	_storm_particles.lifetime = 1.4
 	_storm_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	_storm_particles.emission_sphere_radius = 5.5
@@ -278,12 +283,16 @@ func _build_vfx() -> void:
 	_storm_particles.initial_velocity_min = 6.0
 	_storm_particles.initial_velocity_max = 12.0
 	_storm_particles.gravity = Vector3(0.0, -9.8, 0.0)
-	_storm_particles.scale_amount_min = 0.12
-	_storm_particles.scale_amount_max = 0.30
+	_storm_particles.scale_amount_min = 0.5
+	_storm_particles.scale_amount_max = 1.0
 	var storm_mesh := BoxMesh.new()
-	storm_mesh.size = Vector3(0.22, 0.95, 0.22)
+	storm_mesh.size = Vector3(0.04, 0.9, 0.04)
 	_storm_particles.mesh = storm_mesh
-	_storm_particles.material_override = _make_material(Color(0.78, 0.92, 1.0), 0.2, 0.0, Color(0.42, 0.78, 1.0), 3.2)
+	var rain_material := _make_material(Color(0.7, 0.86, 1.0, 0.55), 1.0, 0.0)
+	rain_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rain_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_storm_particles.material_override = rain_material
+	_storm_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_storm_particles)
 
 
@@ -404,6 +413,10 @@ func _update_movement(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, current_speed * 6.0 * delta)
 
 	_model.set_locomotion("Running_A" if is_moving and not is_mounted else "Idle")
+	_step_timer -= delta
+	if is_moving and _step_timer <= 0.0:
+		_step_timer = 0.22 if is_mounted else 0.3
+		Sfx.play("adim", -6.0 if is_mounted else -12.0, 0.15)
 	if is_mounted:
 		_play_horse(is_moving)
 
@@ -471,6 +484,7 @@ func perform_akkilic_attack() -> bool:
 
 	const SWINGS: Array[String] = ["1H_Melee_Attack_Slice_Diagonal", "1H_Melee_Attack_Slice_Horizontal", "1H_Melee_Attack_Chop"]
 	_model.act(SWINGS[_combo_step - 1], AKKILIC_COOLDOWN)
+	Sfx.play("savur")
 	if _slash_arc != null:
 		_slash_arc.visible = true
 		_slash_arc.rotation_degrees = Vector3(0.0, float(_combo_step - 2) * 18.0, float(_combo_step) * 12.0)
@@ -514,6 +528,7 @@ func fire_islikli_ok() -> bool:
 	stamina = maxf(0.0, stamina - STAMINA_COST_ARROW)
 	_arrow_cooldown_timer = ISLIKLI_OK_COOLDOWN
 	_model.act("1H_Ranged_Shoot", 0.4)
+	Sfx.play("ok")
 
 	var target: Node3D = _find_nearest_enemy(ISLIKLI_OK_RANGE)
 	var origin: Vector3 = global_position + Vector3(0.0, 1.5, 0.0)
@@ -558,6 +573,11 @@ func activate_yada_storm() -> bool:
 
 	_yada_cooldown_timer = YADA_STORM_COOLDOWN
 	_model.act("Spellcast_Raise", 0.8)
+	Sfx.play("firtina", 0.0, 0.03)
+	Fx.shock_ring(get_parent(), global_position, YADA_STORM_RADIUS, Color(0.6, 0.85, 1.0, 0.8))
+	for i: int in range(3):
+		var a: float = randf() * TAU
+		Fx.lightning(get_parent(), global_position + Vector3(cos(a), 0.0, sin(a)) * randf_range(3.0, 9.0))
 	if _storm_particles != null:
 		_storm_particles.restart()
 		_storm_particles.emitting = true
@@ -570,6 +590,7 @@ func activate_yada_storm() -> bool:
 		var enemy := enemy_node as Node3D
 		var offset: Vector3 = enemy.global_position - global_position
 		if offset.length() <= YADA_STORM_RADIUS and enemy.has_method("take_damage"):
+			Fx.lightning(get_parent(), enemy.global_position)
 			enemy.call("take_damage", YADA_STORM_BASE_DAMAGE, offset.normalized() * 10.0)
 
 	_sync_kut_from_game_data()
@@ -584,6 +605,7 @@ func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
 	_since_hit = 0.0
 	var final_damage: float = amount * (BLOCK_DAMAGE_MULTIPLIER if is_blocking else 1.0)
 	health = maxf(0.0, health - final_damage)
+	Sfx.play("kalkan" if is_blocking else "yara")
 	velocity += knockback
 	add_camera_shake(0.18 if is_blocking else 0.28)
 	stats_changed.emit(health, max_health, stamina, max_stamina, kut)

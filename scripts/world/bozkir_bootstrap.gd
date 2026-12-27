@@ -8,8 +8,8 @@ const WORLD_SIZE: float = 640.0
 const HALF_WORLD: float = 320.0
 const GRID_RES: int = 128
 const TERRAIN_CHUNKS: int = 8
-const GRASS_CELL: float = 32.0
-const TREE_CELL: float = 80.0
+const TREE_CELL: float = 60.0
+const GrassField = preload("res://scripts/world/grass_field.gd")
 const MOUNTAIN_COUNT: int = 26
 const MOUNTAIN_RING_RADIUS: float = 298.0
 
@@ -22,13 +22,18 @@ var _material_cache: Dictionary = {}
 var _terrain_noise: FastNoiseLite
 var _sun: DirectionalLight3D
 var _env: Environment
-var _grass_chunks: Array[MultiMeshInstance3D] = []
-var _tree_chunks: Array[MultiMeshInstance3D] = []
+var _near_trees: Array[MultiMeshInstance3D] = []
+var _far_trees: Array[MultiMeshInstance3D] = []
+var _rocks: Array[MultiMeshInstance3D] = []
+var _grass: GrassField
+var _leaf_materials: Array[ShaderMaterial] = []
+var _leaf_shader: Shader
+var _heights := PackedFloat32Array()
+var _ground_colors := PackedColorArray()
 var _campfire_sparks: CPUParticles3D
 var _campfire_light: OmniLight3D
 var _fire_flicker_time: float = 0.0
 var _current_preset: int = 1
-var _distance_factor: float = 1.0
 var _color_noise: FastNoiseLite
 var _waypoint_beacon: MeshInstance3D
 
@@ -127,6 +132,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam != null:
+		for mat: ShaderMaterial in _leaf_materials:
+			mat.set_shader_parameter("eye", cam.global_position)
 	if _campfire_light != null:
 		_fire_flicker_time += delta * 6.8
 		_campfire_light.light_energy = 1.65 + sin(_fire_flicker_time) * 0.22
@@ -205,7 +214,7 @@ func _get_terrain_color(x: float, z: float, h: float) -> Color:
 	var n: float = _color_noise.get_noise_2d(x, z)
 	var fine: float = _color_noise.get_noise_2d(x * 4.0 + 90.0, z * 4.0)
 	# Bozkır: yeşilden saman sarısına yumuşak geçiş
-	var col := Color(0.36, 0.47, 0.20).lerp(Color(0.66, 0.58, 0.28), clampf(n * 1.6 + 0.4, 0.0, 1.0))
+	var col := Color(0.36, 0.47, 0.20).lerp(Color(0.55, 0.57, 0.27), clampf(n * 1.6 + 0.4, 0.0, 1.0))
 	col = col.lerp(Color(0.36, 0.52, 0.24), clampf((x - 75.0) / 45.0, 0.0, 1.0))
 	var canyon: float = clampf((85.0 - Vector2(x + 195.0, z + 12.0).length()) / 35.0, 0.0, 1.0)
 	col = col.lerp(Color(0.70, 0.43, 0.27), canyon)
@@ -214,7 +223,7 @@ func _get_terrain_color(x: float, z: float, h: float) -> Color:
 	if is_river_zone(x, z):
 		col = col.lerp(Color(0.72, 0.63, 0.43), clampf((0.4 - h) / 1.2, 0.0, 1.0))
 	var road: float = 1.0 - clampf((get_road_distance(x, z) - 2.5) / 3.5, 0.0, 1.0)
-	col = col.lerp(Color(0.62, 0.47, 0.29), road * 0.9)
+	col = col.lerp(Color(0.55, 0.47, 0.34), road * 0.8)
 	return col * (1.0 + fine * 0.13)
 
 
@@ -233,8 +242,9 @@ func get_region_name(pos: Vector3) -> String:
 func build_world() -> void:
 	if _world_root != null:
 		_world_root.queue_free()
-	_grass_chunks.clear()
-	_tree_chunks.clear()
+	_near_trees.clear()
+	_far_trees.clear()
+	_rocks.clear()
 
 	_world_root = Node3D.new()
 	_world_root.name = "BozkirWorld"
@@ -247,6 +257,7 @@ func build_world() -> void:
 	_build_all_obas_and_landmarks()
 	_build_south_river_and_crossings()
 	_build_chunked_multimeshes()
+	_build_grass()
 	_build_waypoint_beacon()
 	apply_graphics_preset(_current_preset)
 
@@ -325,11 +336,16 @@ void vertex() {
 }
 
 void fragment() {
-	float wave = sin(world_pos.x * 0.45 + TIME * 1.3) * sin(world_pos.z * 0.6 - TIME);
-	float glint = smoothstep(0.72, 0.95, sin(world_pos.x * 0.9 - TIME * 0.7) * sin(world_pos.z * 1.3 + TIME * 0.9));
-	ALBEDO = mix(vec3(0.03, 0.17, 0.24), vec3(0.09, 0.38, 0.45), wave * 0.5 + 0.5) + vec3(glint * 0.35);
-	ALPHA = 0.88;
-	ROUGHNESS = 0.6;
+	vec2 p = world_pos.xz;
+	float t = TIME;
+	float w = sin(dot(p, vec2(0.31, 0.17)) + t * 1.1) + sin(dot(p, vec2(-0.13, 0.47)) - t * 1.4) + 0.6 * sin(dot(p, vec2(0.71, -0.53)) + t * 2.0);
+	float near = 1.0 - smoothstep(25.0, 90.0, length(VERTEX));
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	vec3 deep = mix(vec3(0.02, 0.13, 0.2), vec3(0.04, 0.27, 0.33), clamp(w * 0.2 * near + 0.5, 0.0, 1.0));
+	float glint = smoothstep(1.9, 2.5, w) * near;
+	ALBEDO = mix(deep, vec3(0.42, 0.58, 0.72), fres * 0.8) + vec3(glint * 0.35);
+	ALPHA = 0.9;
+	ROUGHNESS = 0.4;
 }
 """
 	var mat := ShaderMaterial.new()
@@ -354,20 +370,53 @@ func _disable_shadows_recursive(node: Node) -> void:
 		_disable_shadows_recursive(child)
 
 
-func _build_environment_and_sun() -> void:
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.17, 0.40, 0.72)
-	sky_mat.sky_horizon_color = Color(0.78, 0.84, 0.88)
-	sky_mat.ground_bottom_color = Color(0.20, 0.18, 0.15)
-	sky_mat.ground_horizon_color = Color(0.66, 0.68, 0.64)
-	sky_mat.sun_angle_max = 20.0
+func _make_sky_material() -> ShaderMaterial:
+	var noise := FastNoiseLite.new()
+	noise.seed = 5
+	noise.frequency = 0.012
+	noise.fractal_octaves = 4
+	var clouds := NoiseTexture2D.new()
+	clouds.noise = noise
+	clouds.seamless = true
+	clouds.width = 256
+	clouds.height = 256
+	var shader := Shader.new()
+	shader.code = """
+shader_type sky;
 
+uniform sampler2D clouds : filter_linear, repeat_enable;
+
+void sky() {
+	float up = max(EYEDIR.y, 0.0);
+	vec3 col = mix(vec3(0.74, 0.82, 0.88), vec3(0.13, 0.34, 0.66), pow(up, 0.5));
+	if (LIGHT0_ENABLED) {
+		float s = max(dot(EYEDIR, LIGHT0_DIRECTION), 0.0);
+		col += vec3(1.0, 0.82, 0.55) * (pow(s, 700.0) * 2.0 + pow(s, 6.0) * 0.18);
+	}
+	if (EYEDIR.y > 0.0) {
+		vec2 uv = EYEDIR.xz / (EYEDIR.y + 0.16) * 0.28 + vec2(TIME * 0.004, 0.0);
+		float n = texture(clouds, uv).r;
+		float cover = smoothstep(0.52, 0.78, n) * smoothstep(0.0, 0.14, EYEDIR.y);
+		col = mix(col, mix(vec3(0.82, 0.85, 0.9), vec3(1.0, 0.97, 0.92), n), cover);
+	}
+	COLOR = col;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("clouds", clouds)
+	return mat
+
+
+func _build_environment_and_sun() -> void:
 	var sky := Sky.new()
-	sky.sky_material = sky_mat
+	sky.sky_material = _make_sky_material()
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
 
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_SKY
 	_env.sky = sky
+	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.ambient_light_color = Color(0.62, 0.70, 0.86)
 	_env.ambient_light_energy = 0.5
@@ -387,11 +436,12 @@ func _build_environment_and_sun() -> void:
 
 	_sun = DirectionalLight3D.new()
 	_sun.name = "Gunes"
-	_sun.light_color = Color(1.0, 0.89, 0.68)
+	_sun.light_color = Color(1.0, 0.92, 0.78)
 	_sun.light_energy = 1.2
 	_sun.shadow_enabled = false
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	_sun.directional_shadow_max_distance = 32.0
+	_sun.directional_shadow_max_distance = 34.0
+	_sun.shadow_opacity = 0.72
 	_sun.rotation_degrees = Vector3(-38.0, 42.0, 0.0)
 	_world_root.add_child(_sun)
 
@@ -420,6 +470,11 @@ func _build_terrain() -> void:
 			var d: float = verts[maxi(iz - 1, 0) * side + ix].y
 			var u: float = verts[mini(iz + 1, GRID_RES) * side + ix].y
 			normals[iz * side + ix] = Vector3(l - r, 2.0 * step, d - u).normalized()
+
+	_heights.resize(side * side)
+	for i: int in range(side * side):
+		_heights[i] = verts[i].y
+	_ground_colors = colors
 
 	var body := StaticBody3D.new()
 	body.name = "BozkirArazi"
@@ -549,7 +604,6 @@ func _build_yurt(pos: Vector3, scale_f: float, style: String) -> Node3D:
 
 func _prop(model: String) -> Node3D:
 	var inst: Node3D = (load("res://assets/kk/%s.glb" % model) as PackedScene).instantiate()
-	_disable_shadows_recursive(inst)
 	_soften(inst)
 	return inst
 
@@ -727,6 +781,27 @@ func _build_south_river_and_crossings() -> void:
 	col.shape = bs
 	col.position = Vector3(12.0, 0.1, 158.0)
 	bridge.add_child(col)
+	# Korkuluk dikmeleri ve döşeme kalasları (tek çizim)
+	var unit := BoxMesh.new()
+	unit.size = Vector3.ONE
+	var parts: Array[Transform3D] = []
+	for i: int in range(17):
+		var z: float = 158.0 - 24.0 + i * 3.0
+		parts.append(Transform3D(Basis.from_scale(Vector3(6.6, 0.08, 1.1)), Vector3(12.0, 0.39, z)))
+		for side: float in [-3.1, 3.1]:
+			parts.append(Transform3D(Basis.from_scale(Vector3(0.3, 1.3, 0.3)), Vector3(12.0 + side, 0.95, z)))
+	for side: float in [-3.1, 3.1]:
+		parts.append(Transform3D(Basis.from_scale(Vector3(0.18, 0.18, 48.0)), Vector3(12.0 + side, 1.5, 158.0)))
+	var planks := MultiMesh.new()
+	planks.transform_format = MultiMesh.TRANSFORM_3D
+	planks.mesh = unit
+	planks.instance_count = parts.size()
+	for i: int in range(parts.size()):
+		planks.set_instance_transform(i, parts[i])
+	var deck := MultiMeshInstance3D.new()
+	deck.multimesh = planks
+	deck.material_override = _get_mat("plank", Color(0.42, 0.29, 0.18))
+	bridge.add_child(deck)
 	river.add_child(bridge)
 	_world_root.add_child(river)
 
@@ -747,7 +822,7 @@ func _clear_spot(x: float, z: float, margin: float) -> bool:
 	return true
 
 
-func _add_multimesh(mesh: Mesh, items: Array[Transform3D], center: Vector3, range_end: float, list: Array[MultiMeshInstance3D]) -> void:
+func _add_multimesh(mesh: Mesh, items: Array[Transform3D], center: Vector3, list: Array[MultiMeshInstance3D], material: Material = null, shadows: bool = false) -> void:
 	if items.is_empty():
 		return
 	var mm := MultiMesh.new()
@@ -761,9 +836,8 @@ func _add_multimesh(mesh: Mesh, items: Array[Transform3D], center: Vector3, rang
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.position = center
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.visibility_range_end = range_end
-	node.set_meta("range", range_end)
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_world_root.add_child(node)
 	list.append(node)
 
@@ -776,46 +850,113 @@ func _scatter(rng: RandomNumberGenerator, origin: Vector2, size: float, count: i
 		var k: float = rng.randf_range(min_s, max_s)
 		var yaw: float = rng.randf() * TAU
 		if _clear_spot(x, z, margin):
-			items.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * k), Vector3(x, get_terrain_height(x, z), z)))
+			items.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * k), Vector3(x, get_terrain_height(x, z) - 0.15, z)))
 	return items
+
+
+# Rüzgârda sallanan yaprak; kameranın dibine giren ağaç noktalı biçimde silinir
+func _leaf_material() -> ShaderMaterial:
+	if _leaf_shader == null:
+		_leaf_shader = Shader.new()
+		_leaf_shader.code = """
+shader_type spatial;
+render_mode diffuse_lambert, specular_disabled, cull_disabled;
+
+uniform vec3 eye;
+uniform float sway = 0.035;
+
+varying float fade;
+
+void vertex() {
+	vec3 root = MODEL_MATRIX[3].xyz;
+	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float phase = TIME * 1.3 + root.x * 0.13 + root.z * 0.11;
+	VERTEX.x += sin(phase) * sway * VERTEX.y * VERTEX.y;
+	VERTEX.z += cos(phase * 0.8) * sway * 0.6 * VERTEX.y * VERTEX.y;
+	fade = smoothstep(5.0, 13.0, distance(at.xz, eye.xz));
+}
+
+void fragment() {
+	float dither = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+	if (fade < 1.0 && dither > fade * 0.85 + 0.12) {
+		discard;
+	}
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 1.0;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = _leaf_shader
+	_leaf_materials.append(mat)
+	return mat
 
 
 func _build_chunked_multimeshes() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
-	var grass: Mesh = _mesh_of("ot")
-	var blade := grass.surface_get_material(0) as BaseMaterial3D
-	blade.cull_mode = BaseMaterial3D.CULL_DISABLED
-	blade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	blade.albedo_color = Color(0.92, 0.95, 0.85)
-	var cells: int = int(480.0 / GRASS_CELL)
-	for cz: int in range(cells):
-		for cx: int in range(cells):
-			var o := Vector2(-240.0 + cx * GRASS_CELL, -240.0 + cz * GRASS_CELL)
-			var items: Array[Transform3D] = _scatter(rng, o, GRASS_CELL, 70, 0.7, 1.4, 9.0)
-			_add_multimesh(grass, items, Vector3(o.x + GRASS_CELL * 0.5, 0.0, o.y + GRASS_CELL * 0.5), 55.0, _grass_chunks)
-
-	var tree_a: Mesh = _mesh_of("agac_a")
-	var tree_b: Mesh = _mesh_of("agac_b")
+	_leaf_materials.clear()
+	var leaf: ShaderMaterial = _leaf_material()
+	var meshes: Dictionary = {}
+	for n: String in ["cam_a", "cam_b", "mese", "hus", "cali"]:
+		meshes[n] = [_mesh_of(n), _mesh_of(n + "_uzak")]
 	var rock: Mesh = _mesh_of("kaya")
-	# Sıcak çam yeşili; kameranın önüne giren ağaç noktalı biçimde silinir
-	for mesh: Mesh in [tree_a, tree_b]:
-		var leaf := mesh.surface_get_material(0) as BaseMaterial3D
-		leaf.albedo_color = Color(0.82, 0.74, 0.46)
-		leaf.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-		leaf.distance_fade_min_distance = 8.0
-		leaf.distance_fade_max_distance = 16.0
-	cells = int(480.0 / TREE_CELL)
+	var cells: int = int(480.0 / TREE_CELL)
 	for cz: int in range(cells):
 		for cx: int in range(cells):
 			var o := Vector2(-240.0 + cx * TREE_CELL, -240.0 + cz * TREE_CELL)
 			var c := Vector3(o.x + TREE_CELL * 0.5, 0.0, o.y + TREE_CELL * 0.5)
-			var forest: bool = o.x >= 80.0
-			var count: int = 34 if forest else 4
-			if o.x >= -120.0:
-				_add_multimesh(tree_a, _scatter(rng, o, TREE_CELL, count, 5.0, 8.0, 26.0), c, 190.0, _tree_chunks)
-				_add_multimesh(tree_b, _scatter(rng, o, TREE_CELL, count, 5.0, 8.0, 26.0), c, 190.0, _tree_chunks)
-			_add_multimesh(rock, _scatter(rng, o, TREE_CELL, 9, 2.5, 9.0, 22.0), c, 150.0, _tree_chunks)
+			# [tür, adet, en küçük, en büyük boy]
+			var mix: Array = [["hus", 3, 5.0, 8.0], ["cali", 5, 0.9, 1.8]]
+			if o.x >= 60.0:
+				mix = [["cam_a", 11, 6.0, 10.5], ["cam_b", 9, 6.0, 11.0], ["mese", 4, 5.0, 8.0]]
+			elif o.y >= 60.0 and o.x > -120.0:
+				mix = [["hus", 6, 5.0, 8.0], ["mese", 2, 4.5, 6.5], ["cali", 8, 0.9, 1.8]]
+			elif o.x < -120.0:
+				mix = [["cali", 4, 0.7, 1.3]]
+			for entry: Array in mix:
+				var items: Array[Transform3D] = _scatter(rng, o, TREE_CELL, entry[1], entry[2], entry[3], 26.0)
+				_add_multimesh(meshes[entry[0]][0], items, c, _near_trees, leaf, true)
+				_add_multimesh(meshes[entry[0]][1], items, c, _far_trees, leaf)
+			_add_multimesh(rock, _scatter(rng, o, TREE_CELL, 5, 2.5, 8.0, 22.0), c, _rocks)
+
+
+func _build_grass() -> void:
+	var side: int = GRID_RES + 1
+	var size: int = 320
+	var height_img := Image.create_empty(size, size, false, Image.FORMAT_RGBAH)
+	var color_img := Image.create_empty(size, size, false, Image.FORMAT_RGB8)
+	var texel: float = WORLD_SIZE / float(size)
+	for py: int in range(size):
+		for px: int in range(size):
+			var x: float = -HALF_WORLD + (px + 0.5) * texel
+			var z: float = -HALF_WORLD + (py + 0.5) * texel
+			# Arazi ağıyla aynı üçgenlerden yükseklik al ki otlar havada kalmasın
+			var fx: float = (x + HALF_WORLD) / WORLD_SIZE * GRID_RES
+			var fz: float = (z + HALF_WORLD) / WORLD_SIZE * GRID_RES
+			var ix: int = clampi(int(fx), 0, GRID_RES - 1)
+			var iz: int = clampi(int(fz), 0, GRID_RES - 1)
+			var u: float = fx - ix
+			var v: float = fz - iz
+			var i0: int = iz * side + ix
+			var h: float
+			if u + v <= 1.0:
+				h = _heights[i0] + (_heights[i0 + 1] - _heights[i0]) * u + (_heights[i0 + side] - _heights[i0]) * v
+			else:
+				h = _heights[i0 + side + 1] + (_heights[i0 + side] - _heights[i0 + side + 1]) * (1.0 - u) + (_heights[i0 + 1] - _heights[i0 + side + 1]) * (1.0 - v)
+			var mask: float = clampf((get_road_distance(x, z) - 3.0) / 3.0, 0.0, 1.0)
+			if (is_river_zone(x, z) and h < -0.5) or h > 14.0:
+				mask = 0.0
+			if x < -150.0 and absf(z + 12.0) < 60.0:
+				mask *= 0.35
+			for oba: Dictionary in OBA_DATA:
+				mask *= clampf((Vector2(x, z).distance_to(oba["pos"]) - 6.0) / 14.0, 0.0, 1.0)
+			height_img.set_pixel(px, py, Color(h, mask, 0.0, 1.0))
+			color_img.set_pixel(px, py, _ground_colors[i0])
+	var tuft: Mesh = _mesh_of("ot")
+	_grass = GrassField.new()
+	_grass.name = "OtAlani"
+	_world_root.add_child(_grass)
+	_grass.setup(tuft, ImageTexture.create_from_image(height_img), ImageTexture.create_from_image(color_img))
 
 
 func _build_waypoint_beacon() -> void:
@@ -848,22 +989,36 @@ func clear_waypoint() -> void:
 
 func apply_graphics_preset(preset_index: int) -> void:
 	_current_preset = clampi(preset_index, 0, 2)
-	if _sun != null:
-		_sun.shadow_enabled = false
 	PerfGuard.set_preset(_current_preset)
 
 
-# FPS dengeleyici de buradan görüş mesafesini kısar
-func set_distance_factor(factor: float) -> void:
-	_distance_factor = factor
-	var grass_base: float = [40.0, 55.0, 70.0][_current_preset]
-	var tree_base: float = [140.0, 190.0, 240.0][_current_preset]
-	for g: MultiMeshInstance3D in _grass_chunks:
-		if is_instance_valid(g):
-			g.visibility_range_end = grass_base * factor
-	for t: MultiMeshInstance3D in _tree_chunks:
+# FPS booster her basamak değişiminde burayı çağırır
+func apply_quality(q: Dictionary) -> void:
+	var near_end: float = q["near"]
+	var far_end: float = q["far"]
+	var half: float = TREE_CELL * 0.5
+	for t: MultiMeshInstance3D in _near_trees:
 		if is_instance_valid(t):
-			t.visibility_range_end = tree_base * factor
+			t.visibility_range_end = near_end + half
+	for t: MultiMeshInstance3D in _far_trees:
+		if is_instance_valid(t):
+			t.visibility_range_begin = near_end + half
+			t.visibility_range_end = far_end
+	for r: MultiMeshInstance3D in _rocks:
+		if is_instance_valid(r):
+			r.visibility_range_end = minf(far_end, 150.0)
+	if _grass != null:
+		if not is_equal_approx(_grass.area, q["grass_area"]):
+			_grass.set_area(q["grass_area"])
+		_grass.set_count(q["tufts"])
+	if _sun != null:
+		_sun.shadow_enabled = float(q["shadow"]) > 0.0
+		if _sun.shadow_enabled:
+			_sun.directional_shadow_max_distance = q["shadow"]
+		# Gölge kapalıyken görüntü kararmasın; kısa görüşte sis ağaçların belirmesini gizler
+		_sun.light_energy = 1.2 if _sun.shadow_enabled else 1.7
+	if _env != null:
+		_env.fog_density = clampf(0.42 / far_end, 0.0018, 0.005)
 
 
 func _build_camera() -> void:

@@ -74,7 +74,7 @@ func _process(delta: float) -> void:
 		if not is_unlocked(camp):
 			if _lock_hint_timer <= 0.0:
 				_lock_hint_timer = 8.0
-				message.emit("Önce Kızılkır Obası ile Doğu Ormanı alınmalı!")
+				message.emit("%s kilitli: önce öndeki obaları fethet!" % camp["name"])
 			continue
 		_active = camp
 		_wave_index = 0

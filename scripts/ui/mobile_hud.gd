@@ -347,7 +347,7 @@ func _process(delta: float) -> void:
 	if _fps_timer >= 0.4:
 		_fps_timer = 0.0
 		if _fps_label != null:
-			_fps_label.text = "FPS: %d" % Engine.get_frames_per_second()
+			_fps_label.text = "FPS: %d/%d" % [Engine.get_frames_per_second(), PerfGuard.target_fps]
 	if _region_timer > 0.0:
 		_region_timer = maxf(0.0, _region_timer - delta)
 		if _region_timer == 0.0 and _region_label != null:

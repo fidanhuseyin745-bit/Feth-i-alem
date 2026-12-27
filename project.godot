@@ -11,6 +11,7 @@ run/max_fps=60
 
 GameData="*res://scripts/core/game_data.gd"
 SelfHeal="*res://scripts/core/self_heal.gd"
+PerfGuard="*res://scripts/core/perf_guard.gd"
 
 [display]
 

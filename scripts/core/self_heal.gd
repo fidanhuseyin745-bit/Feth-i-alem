@@ -1,11 +1,9 @@
 extends Node
 
 ## ÖTÜKEN: Kök Börü — Otomatik Hata Düzeltici Bekçi (Self-Heal Watchdog)
-## Çalışma zamanında kamera, konum/düşme, ışık ve FPS sorunlarını otomatik onarır.
+## Çalışma zamanında kamera, konum/düşme sorunlarını otomatik onarır.
 
 var _check_timer: float = 0.0
-var _low_fps_streak: int = 0
-var _fps_downgraded: bool = false
 
 
 func _process(delta: float) -> void:
@@ -16,7 +14,6 @@ func _process(delta: float) -> void:
 
 	_ensure_camera()
 	_ensure_player_safe()
-	_check_fps_protection()
 
 
 func _ensure_camera() -> void:
@@ -52,18 +49,3 @@ func _ensure_player_safe() -> void:
 		p.global_position = Vector3(0.0, 1.0, 16.0)
 		if p is CharacterBody3D:
 			(p as CharacterBody3D).velocity = Vector3.ZERO
-
-
-func _check_fps_protection() -> void:
-	if _fps_downgraded:
-		return
-	var fps: int = Engine.get_frames_per_second()
-	if fps > 0 and fps < 30:
-		_low_fps_streak += 1
-		if _low_fps_streak >= 3:
-			var worlds: Array[Node] = get_tree().get_nodes_in_group("world_bootstrap")
-			if not worlds.is_empty() and worlds[0].has_method("apply_graphics_preset"):
-				worlds[0].call("apply_graphics_preset", 0)
-			_fps_downgraded = true
-	else:
-		_low_fps_streak = 0

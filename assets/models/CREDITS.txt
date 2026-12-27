@@ -25,3 +25,8 @@ All models in this directory are real binary glTF (.glb) files obtained from per
 - enemy.glb (449 KB)
   Source: https://github.com/Vuena/free-low-poly-characters-cc0 (Godot/characters/blocky_06_pirate.glb)
   License: CC0-1.0 (Public Domain)
+
+assets/kk/ — KayKit (Kay Lousberg, www.kaylousberg.com), CC0:
+  mete, alp, haydut, akinci, komutan, tepegoz: Adventurers Character Pack 1.0 (Blender'da tek parçaya birleştirildi)
+  agac_*, kaya, cadir, silahlik, sandik, fici, hedef, kule: Medieval Hexagon Pack 1.0
+  yurt_*, sancak_*, ot, kaya_sutun: bu proje için Blender'da üretildi

@@ -19,6 +19,7 @@ signal enemy_attacked(target: Node3D, damage: float)
 const GRAVITY: float = 24.0
 const CharModel = preload("res://scripts/core/char_model.gd")
 const Fx = preload("res://scripts/core/fx.gd")
+const Heroes = preload("res://scripts/player/heroes.gd")
 # EnemyType sırasıyla: model, boy, renk tonu
 const LOOKS: Array[Array] = [
 	["haydut", 2.0, Color(1.0, 0.78, 0.72)],
@@ -31,6 +32,14 @@ const LOOKS: Array[Array] = [
 @export var sleep_distance: float = 42.0
 @export var wake_distance: float = 34.0
 @export var aggro_distance: float = 18.0
+
+# Kale surları: içeriyle dışarı arasında kapıdan geçilir
+var wall_center: Vector2 = Vector2.ZERO
+var wall_radius: float = 0.0
+var gate: Vector3 = Vector3.ZERO
+var _mark: String = ""
+var _mark_time: float = 0.0
+var _mark_label: Label3D
 @export var game_data_node_path: NodePath = NodePath("/root/GameData")
 
 var max_health: float = 60.0
@@ -254,6 +263,11 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 
+	if _mark_time > 0.0:
+		_mark_time -= delta
+		if _mark_time <= 0.0:
+			_set_mark("")
+
 	if _attack_timer > 0.0:
 		_attack_timer = maxf(0.0, _attack_timer - delta)
 
@@ -269,11 +283,23 @@ func _physics_process(delta: float) -> void:
 		var to_player: Vector3 = _target_player.global_position - global_position
 		to_player.y = 0.0
 		var dir: Vector3 = to_player.normalized()
+		var through_gate: bool = false
+		if wall_radius > 0.0:
+			var me_in: bool = Vector2(global_position.x, global_position.z).distance_to(wall_center) < wall_radius
+			var foe: Vector3 = _target_player.global_position
+			if me_in != (Vector2(foe.x, foe.z).distance_to(wall_center) < wall_radius):
+				var to_gate := Vector3(gate.x - global_position.x, 0.0, gate.z - global_position.z)
+				# Kapıya varınca öte yana geç
+				if to_gate.length() < 2.5:
+					to_gate = (gate - Vector3(wall_center.x, gate.y, wall_center.y)) * (1.0 if me_in else -1.0)
+					to_gate.y = 0.0
+				dir = to_gate.normalized()
+				through_gate = true
 		if dir.length_squared() > 0.01:
 			var target_yaw: float = atan2(-dir.x, -dir.z)
 			_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, target_yaw, minf(1.0, 8.0 * delta))
 
-		if dist > attack_range:
+		if through_gate or dist > attack_range:
 			velocity.x = dir.x * move_speed + _knockback_velocity.x
 			velocity.z = dir.z * move_speed + _knockback_velocity.z
 		else:
@@ -299,9 +325,34 @@ func _try_melee_attack() -> void:
 	enemy_attacked.emit(_target_player, attack_damage)
 
 
-func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
+func _set_mark(element: String) -> void:
+	_mark = element
+	_mark_time = 6.0 if element != "" else 0.0
+	if _mark_label == null:
+		_mark_label = Label3D.new()
+		_mark_label.text = "●"
+		_mark_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_mark_label.font_size = 72
+		_mark_label.outline_size = 14
+		_mark_label.pixel_size = 0.008
+		_mark_label.position.y = 2.3 * _size_factor() + 0.3
+		add_child(_mark_label)
+	_mark_label.visible = element != ""
+	if element != "":
+		_mark_label.modulate = Heroes.COLORS[element]
+
+
+func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO, element: String = "") -> void:
 	if _is_dead:
 		return
+	var reaction: String = ""
+	if element != "":
+		if _mark != "" and _mark != element:
+			reaction = Heroes.reaction(_mark, element)
+			amount *= Heroes.REACTION_BONUS
+			_set_mark("")
+		else:
+			_set_mark(element)
 	_is_sleeping = false
 	health = maxf(0.0, health - amount)
 	var kb_scale: float = 0.45 if enemy_type == EnemyType.TEPEGOZ_BOSS else 1.0
@@ -309,6 +360,9 @@ func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
 	_model.flash()
 	var chest: Vector3 = global_position + Vector3(0.0, 1.2 * _size_factor(), 0.0)
 	Fx.damage_number(get_parent(), chest + Vector3(0.0, 0.8, 0.0), int(amount))
+	if reaction != "":
+		Fx.floating_text(get_parent(), chest + Vector3(0.0, 1.6, 0.0), reaction, Heroes.COLORS[element])
+		Fx.shock_ring(get_parent(), global_position, 3.0, Heroes.COLORS[element])
 	Fx.sparks(get_parent(), chest, Color(1.0, 0.75, 0.3), 8)
 	Sfx.play("vurus", -5.0, 0.15)
 	if enemy_type != EnemyType.TEPEGOZ_BOSS and amount >= 15.0:
@@ -354,6 +408,10 @@ func _die() -> void:
 		return
 	_is_dead = true
 	remove_from_group("enemies")
+	Progress.add_stat("kill")
+	Progress.add_xp(xp_reward)
+	if _mark_label != null:
+		_mark_label.visible = false
 	_spawn_death_particles()
 
 	if _game_data != null:

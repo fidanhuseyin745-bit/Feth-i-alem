@@ -1,6 +1,6 @@
 extends Control
 
-## ÖTÜKEN: Kök Börü — Fetih arayüzü: görev, altın, patron canı, pazar, ölüm/zafer.
+## ÖTÜKEN: Kök Börü — Fetih arayüzü: görev, altın, patron canı, ölüm/zafer.
 ## Stil ve buton üretimi mobile_hud.gd yardımcılarından gelir.
 
 var _hud: CanvasLayer
@@ -11,10 +11,6 @@ var _quest_label: Label
 var _gold_label: Label
 var _boss_bar: ProgressBar
 var _boss_label: Label
-var _market_button: Button
-var _market_panel: PanelContainer
-var _market_note: Label
-var _sharpen_button: Button
 var _end_panel: Panel
 var _end_title: Label
 var _end_desc: Label
@@ -31,7 +27,6 @@ func setup(hud: CanvasLayer, manager: Node, game_data: Node) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_quest()
 	_build_boss_bar()
-	_build_market()
 	_build_end_panel()
 	_manager.connect("objective_changed", func(text: String) -> void: _quest_label.text = text)
 	_manager.connect("message", func(text: String) -> void: _hud.call("show_message", text))
@@ -77,7 +72,7 @@ func _build_quest() -> void:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", _panel_style())
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_place(panel, Vector2.ZERO, Rect2(18, 172, 270, 60))
+	_place(panel, Vector2.ZERO, Rect2(18, 16, 290, 60))
 	var box := VBoxContainer.new()
 	panel.add_child(box)
 	_gold_label = _label(14, Color(0.96, 0.88, 0.55))
@@ -86,7 +81,7 @@ func _build_quest() -> void:
 	_quest_label = _label(13)
 	_quest_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_quest_label.custom_minimum_size = Vector2(248, 0)
+	_quest_label.custom_minimum_size = Vector2(268, 0)
 	box.add_child(_quest_label)
 
 
@@ -111,44 +106,8 @@ func _on_boss_spawned(boss: Node) -> void:
 	boss.connect("enemy_damaged", func(current: float, _max: float) -> void: _boss_bar.value = current)
 
 
-func _build_market() -> void:
-	_market_button = _button("Pazar", Color(0.36, 0.44, 0.24, 0.92), _toggle_market)
-	_market_button.visible = false
-	_place(_market_button, Vector2(0.5, 1.0), Rect2(-60, -88, 120, 68))
-
-	_market_panel = PanelContainer.new()
-	_market_panel.add_theme_stylebox_override("panel", _panel_style())
-	_market_panel.visible = false
-	_place(_market_panel, Vector2(0.5, 0.5), Rect2(-160, -170, 320, 300))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	_market_panel.add_child(box)
-	var title := _label(18, Color(1.0, 0.90, 0.60))
-	title.text = "Oba Pazarı"
-	box.add_child(title)
-	var color := Color(0.30, 0.24, 0.16, 0.95)
-	for item: Array in [["Şifa (30 altın)", "heal"], ["12 Islıklı Ok (25 altın)", "arrows"], ["Yada Yükü (60 altın)", "yada"], ["", "sharpen"]]:
-		var btn: Button = _button(str(item[0]), color, _on_buy.bind(str(item[1])))
-		btn.custom_minimum_size = Vector2(0, 40)
-		box.add_child(btn)
-		if item[1] == "sharpen":
-			_sharpen_button = btn
-	_market_note = _label(12)
-	box.add_child(_market_note)
-	var close: Button = _button("Kapat", Color(0.32, 0.16, 0.14, 0.95), _toggle_market)
-	close.custom_minimum_size = Vector2(0, 36)
-	box.add_child(close)
-
-
-func _toggle_market() -> void:
-	_market_panel.visible = not _market_panel.visible
-	_market_note.text = ""
-	_sharpen_button.text = "Akkılıç Bile (%d altın)" % int(_manager.call("sharpen_price"))
-
-
-func _on_buy(item: String) -> void:
-	_market_note.text = str(_manager.call("buy", item))
-	_sharpen_button.text = "Akkılıç Bile (%d altın)" % int(_manager.call("sharpen_price"))
+func is_open() -> bool:
+	return _end_panel.visible
 
 
 func _build_end_panel() -> void:
@@ -174,7 +133,6 @@ func _build_end_panel() -> void:
 
 
 func _show_end(title: String, desc: String, button_text: String) -> void:
-	_market_panel.visible = false
 	_end_title.text = title
 	_end_desc.text = desc
 	_end_button.text = button_text
@@ -184,7 +142,7 @@ func _show_end(title: String, desc: String, button_text: String) -> void:
 
 func _on_defeated(lost_gold: int) -> void:
 	_end_is_victory = false
-	_show_end("Mete Han düştü", "%d altın yitirdin. Fethettiğin obalar sende kalır." % lost_gold, "Han Otağı'nda doğ")
+	_show_end("Takımın düştü", "%d altın yitirdin. Fethettiğin kaleler sende kalır." % lost_gold, "Han Otağı'nda doğ")
 
 
 func _on_victory() -> void:
@@ -207,10 +165,5 @@ func _process(delta: float) -> void:
 	if _tick < 0.25:
 		return
 	_tick = 0.0
-	_gold_label.text = "Altın %d  •  Ok %d  •  Yada %d  •  Akkılıç Sv.%d" % [
-		int(_game_data.call("get_resource", 0)), int(_game_data.get("islikli_ok_count")),
-		int(_game_data.get("yada_stone_charges")), int(_game_data.get("akkilic_level"))]
-	var near: bool = bool(_manager.call("is_near_market"))
-	_market_button.visible = near and not _end_panel.visible
-	if not near:
-		_market_panel.visible = false
+	_gold_label.text = "Altın %d  •  Buğday %d  •  Kavun %d  •  Keten %d" % [
+		int(_game_data.call("get_resource", 0)), Progress.goods["bugday"], Progress.goods["kavun"], Progress.goods["keten"]]

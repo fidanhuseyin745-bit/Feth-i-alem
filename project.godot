@@ -3,6 +3,7 @@ config_version=5
 [application]
 
 config/name="ÖTÜKEN: Kök Börü"
+config/icon="res://assets/icon/icon.png"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 run/max_fps=60
@@ -13,6 +14,7 @@ GameData="*res://scripts/core/game_data.gd"
 SelfHeal="*res://scripts/core/self_heal.gd"
 PerfGuard="*res://scripts/core/perf_guard.gd"
 Sfx="*res://scripts/core/audio.gd"
+Progress="*res://scripts/core/progress.gd"
 
 [display]
 

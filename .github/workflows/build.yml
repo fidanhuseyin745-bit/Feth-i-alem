@@ -49,16 +49,29 @@ jobs:
           cp /tmp/tpz/templates/* "$TPLS/"
           ls -lh "$TPLS"/android*.apk
 
-      - name: Debug keystore oluştur
+      # Secrets varsa her APK aynı anahtarla imzalanır ve eskisinin üstüne kurulur.
+      # Yoksa bu derlemeye özel geçici bir anahtar üretilir.
+      - name: İmza anahtarını hazırla
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          keytool -genkey -v \
-            -keystore /tmp/debug.keystore \
-            -alias androiddebugkey \
-            -keyalg RSA -keysize 2048 \
-            -validity 10000 \
-            -storepass android \
-            -keypass android \
-            -dname "CN=OtukenKokBoru,O=OtukenKokBoru,C=TR"
+          keytool -genkey -v -keystore /tmp/debug.keystore -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US"
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | tr -d ' \r\n' | base64 -d > /tmp/release.keystore
+            PASS="$KEYSTORE_PASSWORD"
+            echo "İmza: sabit anahtar" >> "$GITHUB_STEP_SUMMARY"
+          else
+            PASS="$(openssl rand -hex 16)"
+            keytool -genkey -v -keystore /tmp/release.keystore -alias otuken \
+              -keyalg RSA -keysize 2048 -validity 10000 -storepass "$PASS" -keypass "$PASS" \
+              -dname "CN=OtukenKokBoru,O=OtukenKokBoru,C=TR"
+            echo "İmza: geçici anahtar (ANDROID_KEYSTORE_B64 secret'ı yok)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "::add-mask::$PASS"
+          echo "RELEASE_PASS=$PASS" >> "$GITHUB_ENV"
 
       - name: Godot editör ayarları yaz
         run: |
@@ -76,13 +89,11 @@ jobs:
             > ~/.config/godot/editor_settings-4.tres
           cat ~/.config/godot/editor_settings-4.tres
 
-      - name: Export preset keystore güncelle
+      - name: Export preset güncelle
         run: |
-          TPL_APK="$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
-          sed -i "s|custom_template/debug=\"\"|custom_template/debug=\"${TPL_APK}\"|g" export_presets.cfg
-          sed -i 's|keystore/debug=""|keystore/debug="/tmp/debug.keystore"|g' export_presets.cfg
-          sed -i 's|keystore/debug_user=""|keystore/debug_user="androiddebugkey"|g' export_presets.cfg
-          sed -i 's|keystore/debug_password=""|keystore/debug_password="android"|g' export_presets.cfg
+          TPL="$HOME/.local/share/godot/export_templates/4.3.stable/android_release.apk"
+          sed -i "s|custom_template/release=\"\"|custom_template/release=\"${TPL}\"|" export_presets.cfg
+          sed -i "s|^version/code=.*|version/code=${{ github.run_number }}|" export_presets.cfg
 
       - name: Godot proje import et
         run: |
@@ -90,12 +101,12 @@ jobs:
 
       - name: APK export et
         env:
-          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /tmp/debug.keystore
-          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
-          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: /tmp/release.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: otuken
         run: |
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$RELEASE_PASS"
           set +e
-          godot --headless --verbose --export-debug "Android" OtukenKokBoru.apk > export.log 2>&1
+          godot --headless --verbose --export-release "Android" OtukenKokBoru.apk > export.log 2>&1
           EXIT_CODE=$?
           tail -n 80 export.log
           if [ $EXIT_CODE -ne 0 ]; then

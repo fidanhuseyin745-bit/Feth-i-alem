@@ -10,6 +10,24 @@ const GRID_RES: int = 128
 const TERRAIN_CHUNKS: int = 8
 const TREE_CELL: float = 60.0
 const GrassField = preload("res://scripts/world/grass_field.gd")
+const Build = preload("res://scripts/world/build.gd")
+const Castle = preload("res://scripts/world/castle.gd")
+const Village = preload("res://scripts/world/village.gd")
+const Chest = preload("res://scripts/world/chest.gd")
+# Kaleler: fetih kimliği, merkez, sur yarıçapı
+const CASTLE_SITES: Array[Array] = [
+	["gozcu", Vector2(0, -62), 18.0],
+	["kizilkir", Vector2(-145, 100), 19.0],
+	["orman", Vector2(172, -42), 19.0],
+	["tepegoz", Vector2(-188, -12), 22.0],
+]
+const VILLAGE_SITES: Array[Array] = [["han", Vector2(0, 0)], ["bozkurt", Vector2(-135, -125)], ["akca", Vector2(128, 122)]]
+const CHEST_SPOTS: Array[Vector2] = [
+	Vector2(40, 26), Vector2(-52, 42), Vector2(70, -72), Vector2(-90, -42), Vector2(102, 52), Vector2(-62, -150), Vector2(62, -138),
+	Vector2(148, 62), Vector2(-152, -72), Vector2(188, -102), Vector2(-100, 132), Vector2(58, 118), Vector2(4, -196), Vector2(-206, 44),
+]
+
+var _castles: Dictionary = {}
 const MOUNTAIN_COUNT: int = 26
 const MOUNTAIN_RING_RADIUS: float = 298.0
 
@@ -50,7 +68,7 @@ const OBA_DATA: Array[Dictionary] = [
 	},
 	{
 		"id": "bozkurt_obasi",
-		"name": "Bozkurt Obası",
+		"name": "Bozkurt Köyü",
 		"faction": "Dost Savaşçı",
 		"features": "Okçuluk, Silah Rafları, Alpler",
 		"pos": Vector2(-135.0, -125.0),
@@ -59,7 +77,7 @@ const OBA_DATA: Array[Dictionary] = [
 	},
 	{
 		"id": "akca_kervan",
-		"name": "Akça Kervan Obası",
+		"name": "Akça Kervan Köyü",
 		"faction": "Tarafsız Tüccar",
 		"features": "Pazar, İpek, Kuyu, Şifacı",
 		"pos": Vector2(128.0, 122.0),
@@ -68,7 +86,7 @@ const OBA_DATA: Array[Dictionary] = [
 	},
 	{
 		"id": "kizilkir_haydut",
-		"name": "Kızılkır Haydut Obası",
+		"name": "Kızılkır Kalesi",
 		"faction": "Düşman Yağmacı",
 		"features": "Tahkimat, Yağma, Haydutlar",
 		"pos": Vector2(-145.0, 100.0),
@@ -185,9 +203,14 @@ func get_terrain_height(x: float, z: float) -> float:
 			var t: float = clampf((od - 14.0) / 12.0, 0.0, 1.0)
 			h = lerpf(0.2, h, t)
 
-	if dist_center < 32.0:
-		var ct: float = clampf((dist_center - 18.0) / 14.0, 0.0, 1.0)
+	if dist_center < 42.0:
+		var ct: float = clampf((dist_center - 28.0) / 14.0, 0.0, 1.0)
 		h = lerpf(0.0, h, ct)
+
+	for village: Array in VILLAGE_SITES:
+		var vd: float = Vector2(x, z).distance_to(village[1])
+		if vd < 36.0:
+			h = lerpf(0.15, h, clampf((vd - 24.0) / 12.0, 0.0, 1.0))
 
 	# Güney Gök Nehir yatağı
 	var river_center_z: float = 158.0 + sin(x * 0.015) * 14.0
@@ -207,6 +230,11 @@ func get_terrain_height(x: float, z: float) -> float:
 		var et: float = clampf((edge - 225.0) / 95.0, 0.0, 1.0)
 		h += et * et * 28.0
 
+	for site: Array in CASTLE_SITES:
+		var cd: float = Vector2(x, z).distance_to(site[1])
+		var flat: float = float(site[2]) + 4.0
+		if cd < flat + 12.0:
+			h = lerpf(0.6, h, clampf((cd - flat) / 12.0, 0.0, 1.0))
 	return h
 
 
@@ -595,13 +623,6 @@ func _normalize_glb_to_height(root: Node3D, target_height: float) -> void:
 		root.position.y = -combined.position.y * s
 
 
-func _build_yurt(pos: Vector3, scale_f: float, style: String) -> Node3D:
-	var root: Node3D = _prop("yurt_" + style)
-	root.position = Vector3(pos.x, get_terrain_height(pos.x, pos.z), pos.z)
-	root.scale = Vector3.ONE * scale_f
-	return root
-
-
 func _prop(model: String) -> Node3D:
 	var inst: Node3D = (load("res://assets/kk/%s.glb" % model) as PackedScene).instantiate()
 	_soften(inst)
@@ -630,27 +651,40 @@ func _place_prop(parent: Node3D, model: String, x: float, z: float, scale_f: flo
 	parent.add_child(node)
 
 
-# Obaları yaşatan eşyalar: fıçı, sandık, silahlık, hedef, çadır, sancak
+# Köy meydanını yaşatan eşyalar
 func _dress_oba(parent: Node3D, center: Vector2, flag: String) -> void:
-	_place_prop(parent, flag, center.x - 6.0, center.y + 5.0, 1.0)
-	_place_prop(parent, flag, center.x + 6.0, center.y + 5.0, 1.0)
-	_place_prop(parent, "silahlik", center.x - 7.5, center.y - 3.0, 4.0, 1.2)
-	_place_prop(parent, "fici", center.x + 7.0, center.y - 2.0, 4.0)
-	_place_prop(parent, "fici", center.x + 7.8, center.y - 0.8, 3.4)
-	_place_prop(parent, "sandik", center.x + 6.4, center.y - 3.8, 4.0, 0.5)
-	_place_prop(parent, "hedef", center.x - 6.0, center.y - 7.0, 4.0, 0.6)
-	_place_prop(parent, "cadir", center.x + 2.0, center.y - 8.0, 5.0, 0.2)
+	_place_prop(parent, flag, center.x - 6.0, center.y + 9.0, 1.0)
+	_place_prop(parent, flag, center.x + 6.0, center.y + 9.0, 1.0)
+	_place_prop(parent, "fici", center.x - 8.0, center.y + 2.0, 4.0)
+	_place_prop(parent, "cuval", center.x - 8.4, center.y + 7.4, 7.0)
+	_place_prop(parent, "sandik", center.x - 7.6, center.y + 8.6, 4.0, 0.5)
 
 
 func _build_all_obas_and_landmarks() -> void:
-	# 1. Han Otağı (Merkez)
+	_castles.clear()
+	for village: Array in VILLAGE_SITES:
+		var v := Village.new()
+		v.name = "Koy_" + str(village[0])
+		_world_root.add_child(v)
+		v.build(self, village[0], village[1])
+		_dress_oba(v, village[1], "sancak_gok")
+	for site: Array in CASTLE_SITES:
+		var c := Castle.new()
+		c.name = "Kale_" + str(site[0])
+		_world_root.add_child(c)
+		c.build(self, site[1], site[2], false)
+		_castles[site[0]] = c
+	for i: int in range(CHEST_SPOTS.size()):
+		var chest := Chest.new()
+		chest.index = i
+		var spot: Vector2 = CHEST_SPOTS[i]
+		chest.position = Vector3(spot.x, get_terrain_height(spot.x, spot.y), spot.y)
+		_world_root.add_child(chest)
+
 	var han := Node3D.new()
 	han.name = "HanOtagi"
-	han.add_child(_build_yurt(Vector3(0, 0, -3), 1.3, "han"))
-	for i: int in range(4):
-		var a: float = (TAU / 4.0) * float(i) + 0.65
-		han.add_child(_build_yurt(Vector3(cos(a) * 16.0, 0, sin(a) * 16.0), 0.8, "ak"))
-	_dress_oba(han, Vector2(0, 4), "sancak_gok")
+	# Başkent: Han'ın kalesi
+	Build.place(han, "kale", Vector3(0.0, get_terrain_height(0.0, -9.0), -9.0), 4.0)
 
 	# Taşlı kamp ateşi (odun + alev)
 	var fire_base := Vector3(0.0, get_terrain_height(0.0, 9.5), 9.5)
@@ -682,39 +716,6 @@ func _build_all_obas_and_landmarks() -> void:
 	_campfire_light.omni_range = 14.0
 	han.add_child(_campfire_light)
 	_world_root.add_child(han)
-
-	var bozkurt := Node3D.new()
-	bozkurt.name = "BozkurtObasi"
-	for i: int in range(4):
-		var a: float = (TAU / 4.0) * float(i)
-		bozkurt.add_child(_build_yurt(Vector3(-135 + cos(a) * 11, 0, -125 + sin(a) * 11), 0.85, "boz"))
-	_dress_oba(bozkurt, Vector2(-135, -125), "sancak_gok")
-	_world_root.add_child(bozkurt)
-
-	var akca := Node3D.new()
-	akca.name = "AkcaKervanObasi"
-	for i: int in range(4):
-		var a: float = (TAU / 4.0) * float(i)
-		akca.add_child(_build_yurt(Vector3(128 + cos(a) * 12, 0, 122 + sin(a) * 12), 0.82, "ak"))
-	_dress_oba(akca, Vector2(128, 122), "sancak_gok")
-	_world_root.add_child(akca)
-
-	var kizilkir := Node3D.new()
-	kizilkir.name = "KizilkirHaydutObasi"
-	for i: int in range(4):
-		var a: float = (TAU / 4.0) * float(i)
-		kizilkir.add_child(_build_yurt(Vector3(-145 + cos(a) * 12, 0, 100 + sin(a) * 12), 0.8, "kara"))
-	_dress_oba(kizilkir, Vector2(-145, 100), "sancak_al")
-	_world_root.add_child(kizilkir)
-
-	# Doğu ormanı gözetleme kuleleri
-	var kuleler := Node3D.new()
-	kuleler.name = "Kuleler"
-	_place_prop(kuleler, "kule", 186.0, -52.0, 9.0)
-	_place_prop(kuleler, "kule", 160.0, -56.0, 7.0)
-	_place_prop(kuleler, "cadir", 181.0, -34.0, 5.5, -0.8)
-	_place_prop(kuleler, "sancak_al", 165.0, -33.0, 1.0)
-	_world_root.add_child(kuleler)
 
 	# 5. Ulukayın & Kam Obası (Kuzey)
 	var ulu := Node3D.new()
@@ -748,7 +749,7 @@ func _build_all_obas_and_landmarks() -> void:
 	var red_mat := _get_mat("canyon_red", Color(0.92, 0.68, 0.58), Color(0, 0, 0), 0.0, "res://assets/textures/rock_color.jpg")
 	for i: int in range(9):
 		var a: float = (TAU / 9.0) * float(i) + 0.3
-		var r: float = 17.0 + float(i % 3) * 4.0
+		var r: float = 33.0 + float(i % 3) * 4.0
 		_place_prop(kanyon, "kaya_sutun", -188.0 + cos(a) * r, -12.0 + sin(a) * r, 0.8 + float(i % 4) * 0.2, a)
 	_world_root.add_child(kanyon)
 
@@ -818,6 +819,15 @@ func _clear_spot(x: float, z: float, margin: float) -> bool:
 		return false
 	for oba: Dictionary in OBA_DATA:
 		if Vector2(x, z).distance_to(oba["pos"]) < margin:
+			return false
+	for site: Array in CASTLE_SITES:
+		if Vector2(x, z).distance_to(site[1]) < float(site[2]) + 9.0:
+			return false
+	for village: Array in VILLAGE_SITES:
+		if Vector2(x, z).distance_to(village[1]) < 34.0:
+			return false
+	for spot: Vector2 in CHEST_SPOTS:
+		if Vector2(x, z).distance_to(spot) < 4.0:
 			return false
 	return true
 
@@ -948,8 +958,11 @@ func _build_grass() -> void:
 				mask = 0.0
 			if x < -150.0 and absf(z + 12.0) < 60.0:
 				mask *= 0.35
-			for oba: Dictionary in OBA_DATA:
-				mask *= clampf((Vector2(x, z).distance_to(oba["pos"]) - 6.0) / 14.0, 0.0, 1.0)
+			for village: Array in VILLAGE_SITES:
+				mask *= clampf((Vector2(x, z).distance_to(village[1]) - 17.0) / 10.0, 0.0, 1.0)
+			for site: Array in CASTLE_SITES:
+				if Vector2(x, z).distance_to(site[1]) < float(site[2]) + 2.0:
+					mask *= 0.3
 			height_img.set_pixel(px, py, Color(h, mask, 0.0, 1.0))
 			color_img.set_pixel(px, py, _ground_colors[i0])
 	var tuft: Mesh = _mesh_of("ot")
@@ -1029,3 +1042,12 @@ func _build_camera() -> void:
 	cam.look_at(Vector3(0, 2, 0), Vector3.UP)
 	cam.current = true
 	_world_root.add_child(cam)
+
+
+func get_castle(id: String) -> Node3D:
+	return _castles.get(id)
+
+
+func capture_castle(id: String) -> void:
+	if _castles.has(id):
+		_castles[id].call("set_friendly")

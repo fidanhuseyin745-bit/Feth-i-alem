@@ -231,13 +231,13 @@ func _build_fullscreen_map() -> void:
 	hbox.add_child(vbox)
 
 	_info_title = Label.new()
-	_info_title.text = "Bir oba seç veya iz bırakmak için haritaya dokun"
+	_info_title.text = "Bir yer seç veya iz bırakmak için haritaya dokun"
 	_info_title.add_theme_font_size_override("font_size", 15)
 	_info_title.add_theme_color_override("font_color", Color(0.92, 0.80, 0.52))
 	vbox.add_child(_info_title)
 
 	_info_desc = Label.new()
-	_info_desc.text = "Dost obalara Hızlı Git kullanılabilir."
+	_info_desc.text = "Dost köylere Hızlı Git kullanılabilir."
 	_info_desc.add_theme_font_size_override("font_size", 12)
 	_info_desc.add_theme_color_override("font_color", Color(0.78, 0.72, 0.62))
 	vbox.add_child(_info_desc)
@@ -249,6 +249,10 @@ func _build_fullscreen_map() -> void:
 	_btn_fast_travel.add_theme_stylebox_override("normal", _make_style(Color(0.24, 0.36, 0.28), Color(0.55, 0.72, 0.58), 6, 1))
 	_btn_fast_travel.pressed.connect(_on_fast_travel_pressed)
 	hbox.add_child(_btn_fast_travel)
+
+
+func is_open() -> bool:
+	return _fullscreen_overlay != null and _fullscreen_overlay.visible
 
 
 func _world_to_rect(wpos: Vector2, rect_size: Vector2) -> Vector2:

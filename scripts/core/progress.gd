@@ -1,0 +1,214 @@
+extends Node
+
+## Seviye, ürünler, tarlalar, pazar stoğu, sandıklar ve yan görevler (autoload).
+
+signal changed
+signal toast(text: String)
+signal leveled(level: int)
+
+const CROPS: Dictionary = {
+	"bugday": {"name": "Buğday", "seed": 5, "grow": 40.0, "yield": 3, "price": 6, "color": Color(0.93, 0.75, 0.25)},
+	"kavun": {"name": "Kavun", "seed": 12, "grow": 90.0, "yield": 3, "price": 14, "color": Color(0.55, 0.78, 0.22)},
+	"keten": {"name": "Keten", "seed": 20, "grow": 150.0, "yield": 3, "price": 26, "color": Color(0.45, 0.55, 0.95)},
+}
+# Her köyde fiyat farklı: ucuz olandan alıp pahalı olana satmak kazandırır
+const VILLAGES: Dictionary = {
+	"han": {"name": "Han Otağı Pazarı", "mult": {"bugday": 1.0, "kavun": 1.0, "keten": 0.9}},
+	"bozkurt": {"name": "Bozkurt Köyü Pazarı", "mult": {"bugday": 1.6, "kavun": 0.8, "keten": 1.2}},
+	"akca": {"name": "Akça Kervan Pazarı", "mult": {"bugday": 0.8, "kavun": 1.5, "keten": 1.7}},
+}
+const QUESTS: Array[Dictionary] = [
+	{"id": "hasat", "text": "3 kez hasat yap", "stat": "harvest", "goal": 3, "gold": 80},
+	{"id": "ticaret", "text": "Pazarda 10 ürün sat", "stat": "sold", "goal": 10, "gold": 150},
+	{"id": "sandik", "text": "5 hazine sandığı aç", "stat": "chest", "goal": 5, "gold": 200},
+	{"id": "avci", "text": "20 düşman devir", "stat": "kill", "goal": 20, "gold": 200},
+	{"id": "usta", "text": "Seviye 5 ol", "stat": "level", "goal": 5, "gold": 250},
+]
+const STOCK_MAX: int = 10
+const BAG_MAX: int = 60
+
+var level: int = 1
+var xp: int = 0
+var goods: Dictionary = {}
+var plots: Dictionary = {}
+var stock: Dictionary = {}
+var chests: Array = []
+var stats: Dictionary = {}
+var claimed: Array = []
+var _restock: float = 0.0
+
+
+func _ready() -> void:
+	reset()
+
+
+func reset() -> void:
+	level = 1
+	xp = 0
+	goods = {"bugday": 3, "kavun": 0, "keten": 0}
+	plots = {}
+	stock = {}
+	for v: String in VILLAGES:
+		stock[v] = {"bugday": STOCK_MAX, "kavun": STOCK_MAX, "keten": STOCK_MAX}
+	chests = []
+	stats = {"harvest": 0, "sold": 0, "chest": 0, "kill": 0, "level": 1}
+	claimed = []
+	changed.emit()
+
+
+func _process(delta: float) -> void:
+	_restock += delta
+	if _restock < 20.0:
+		return
+	_restock = 0.0
+	for v: String in stock:
+		for c: String in stock[v]:
+			stock[v][c] = mini(STOCK_MAX, int(stock[v][c]) + 1)
+	changed.emit()
+
+
+func _gold() -> Node:
+	return get_node("/root/GameData")
+
+
+func xp_needed() -> int:
+	return 80 + 60 * (level - 1)
+
+
+func power() -> float:
+	return 1.0 + 0.08 * float(level - 1)
+
+
+func add_xp(amount: int) -> void:
+	xp += amount
+	while xp >= xp_needed() and level < 30:
+		xp -= xp_needed()
+		level += 1
+		leveled.emit(level)
+		toast.emit("Seviye %d! Can ve saldırı arttı." % level)
+		set_stat("level", level)
+	changed.emit()
+
+
+func add_stat(key: String, amount: int = 1) -> void:
+	set_stat(key, int(stats.get(key, 0)) + amount)
+
+
+func set_stat(key: String, value: int) -> void:
+	stats[key] = value
+	for q: Dictionary in QUESTS:
+		if q["stat"] == key and value >= int(q["goal"]) and not claimed.has(q["id"]):
+			claimed.append(q["id"])
+			_gold().call("add_resource", 0, int(q["gold"]))
+			toast.emit("Görev tamam: %s  +%d altın" % [q["text"], q["gold"]])
+	changed.emit()
+
+
+# --- Tarım ---------------------------------------------------------------
+
+func plot_state(id: String) -> Dictionary:
+	if not plots.has(id):
+		return {"crop": "", "ratio": 0.0}
+	var p: Dictionary = plots[id]
+	var ratio: float = clampf((Time.get_unix_time_from_system() - float(p["at"])) / float(CROPS[p["crop"]]["grow"]), 0.0, 1.0)
+	return {"crop": p["crop"], "ratio": ratio}
+
+
+func plant(id: String, crop: String) -> bool:
+	if plots.has(id) or not bool(_gold().call("spend_resource", 0, int(CROPS[crop]["seed"]))):
+		return false
+	plots[id] = {"crop": crop, "at": Time.get_unix_time_from_system()}
+	changed.emit()
+	return true
+
+
+func harvest(id: String) -> String:
+	var state: Dictionary = plot_state(id)
+	if state["crop"] == "" or float(state["ratio"]) < 1.0:
+		return ""
+	var crop: String = state["crop"]
+	var count: int = mini(int(CROPS[crop]["yield"]), BAG_MAX - int(goods[crop]))
+	if count <= 0:
+		toast.emit("Çanta dolu, önce pazarda sat.")
+		return ""
+	goods[crop] = int(goods[crop]) + count
+	plots.erase(id)
+	add_stat("harvest")
+	add_xp(8)
+	return "+%d %s" % [count, CROPS[crop]["name"]]
+
+
+# --- Ticaret -------------------------------------------------------------
+
+func sell_price(village: String, crop: String) -> int:
+	return roundi(float(CROPS[crop]["price"]) * float(VILLAGES[village]["mult"][crop]))
+
+
+func buy_price(village: String, crop: String) -> int:
+	return ceili(float(CROPS[crop]["price"]) * float(VILLAGES[village]["mult"][crop]) * 1.3)
+
+
+func sell(village: String, crop: String, amount: int) -> int:
+	var n: int = mini(amount, int(goods[crop]))
+	if n <= 0:
+		return 0
+	goods[crop] = int(goods[crop]) - n
+	var total: int = n * sell_price(village, crop)
+	_gold().call("add_resource", 0, total)
+	add_stat("sold", n)
+	return total
+
+
+func buy(village: String, crop: String) -> bool:
+	if int(stock[village][crop]) <= 0 or int(goods[crop]) >= BAG_MAX:
+		return false
+	if not bool(_gold().call("spend_resource", 0, buy_price(village, crop))):
+		return false
+	stock[village][crop] = int(stock[village][crop]) - 1
+	goods[crop] = int(goods[crop]) + 1
+	changed.emit()
+	return true
+
+
+func consume(crop: String) -> bool:
+	if int(goods[crop]) <= 0:
+		return false
+	goods[crop] = int(goods[crop]) - 1
+	changed.emit()
+	return true
+
+
+# --- Sandık ve kayıt -----------------------------------------------------
+
+func open_chest(index: int) -> void:
+	if chests.has(index):
+		return
+	chests.append(index)
+	var gold: int = 40 + (index % 4) * 20
+	_gold().call("add_resource", 0, gold)
+	toast.emit("Hazine: +%d altın" % gold)
+	add_stat("chest")
+	add_xp(25)
+
+
+func to_dict() -> Dictionary:
+	return {"level": level, "xp": xp, "goods": goods, "plots": plots, "stock": stock,
+		"chests": chests, "stats": stats, "claimed": claimed}
+
+
+func from_dict(d: Dictionary) -> void:
+	reset()
+	level = int(d.get("level", 1))
+	xp = int(d.get("xp", 0))
+	for k: String in d.get("goods", {}):
+		goods[k] = int(d["goods"][k])
+	plots = d.get("plots", {})
+	for v: String in d.get("stock", {}):
+		for c: String in d["stock"][v]:
+			stock[v][c] = int(d["stock"][v][c])
+	for i: Variant in d.get("chests", []):
+		chests.append(int(i))
+	for k: String in d.get("stats", {}):
+		stats[k] = int(d["stats"][k])
+	claimed = d.get("claimed", [])
+	changed.emit()

@@ -12,21 +12,19 @@ signal victory
 
 const EnemyScript = preload("res://scripts/combat/enemy_ai.gd")
 const SAVE_PATH: String = "user://sefer.json"
-const TRIGGER_RADIUS: float = 34.0
+const TRIGGER_RADIUS: float = 36.0
 const ENEMY_AGGRO: float = 26.0
 const SPAWN_POINT := Vector3(0.0, 1.0, 16.0)
-const FRIENDLY_OBAS: Array[Vector2] = [Vector2(0, 0), Vector2(-135, -125), Vector2(128, 122)]
-const MARKET_RADIUS: float = 24.0
 
 # Dalgalardaki sayılar EnemyType sırasıdır: 0 haydut, 1 Tepegöz, 2 akıncı, 3 komutan
 const CAMPS: Array[Dictionary] = [
-	{"id": "gozcu", "name": "Haydut Gözcüleri", "pos": Vector2(0, -38), "needs": [], "waves": [[0, 0]],
+	{"id": "gozcu", "name": "Gözcü Kalesi", "pos": Vector2(0, -62), "needs": [], "waves": [[0, 0]],
 		"gold": 60, "ipek": 5, "ongun": ""},
-	{"id": "kizilkir", "name": "Kızılkır Obası", "pos": Vector2(-145, 100), "needs": ["gozcu"], "waves": [[0, 0, 0], [2, 3]],
+	{"id": "kizilkir", "name": "Kızılkır Kalesi", "pos": Vector2(-145, 100), "needs": ["gozcu"], "waves": [[0, 0, 0], [2, 3]],
 		"gold": 180, "ipek": 20, "ongun": "ates_tas"},
-	{"id": "orman", "name": "Doğu Ormanı Pususu", "pos": Vector2(172, -42), "needs": ["gozcu"], "waves": [[2, 2, 2], [0, 3]],
+	{"id": "orman", "name": "Orman Kalesi", "pos": Vector2(172, -42), "needs": ["gozcu"], "waves": [[2, 2, 2], [0, 3]],
 		"gold": 180, "ipek": 30, "ongun": "kartal_tuyu"},
-	{"id": "tepegoz", "name": "Tepegöz İni", "pos": Vector2(-188, -12), "needs": ["kizilkir", "orman"], "waves": [[1]],
+	{"id": "tepegoz", "name": "Tepegöz Hisarı", "pos": Vector2(-188, -12), "needs": ["kizilkir", "orman"], "waves": [[1]],
 		"gold": 400, "ipek": 60, "ongun": "umay_bezi"}
 ]
 
@@ -53,13 +51,25 @@ func _ready() -> void:
 	if _player != null:
 		_player.connect("player_defeated", _on_player_defeated)
 	load_game()
-	for camp: Dictionary in CAMPS:
-		if conquered.has(camp["id"]):
-			_plant_banner(camp["pos"])
+	for id: String in conquered:
+		_capture(id)
 	_refresh_objective.call_deferred()
 
 
+var _autosave: float = 0.0
+
+
+func _notification(what: int) -> void:
+	# Telefonda arka plana alınınca kaydet
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_game()
+
+
 func _process(delta: float) -> void:
+	_autosave += delta
+	if _autosave >= 15.0:
+		_autosave = 0.0
+		save_game()
 	_lock_hint_timer = maxf(0.0, _lock_hint_timer - delta)
 	_tick += delta
 	if _tick < 0.25 or _player == null or won or bool(_player.get("is_dead")):
@@ -74,7 +84,7 @@ func _process(delta: float) -> void:
 		if not is_unlocked(camp):
 			if _lock_hint_timer <= 0.0:
 				_lock_hint_timer = 8.0
-				message.emit("%s kilitli: önce öndeki obaları fethet!" % camp["name"])
+				message.emit("%s kilitli: önce öndeki kaleleri fethet!" % camp["name"])
 			continue
 		_active = camp
 		_wave_index = 0
@@ -112,6 +122,11 @@ func _spawn_wave() -> void:
 		enemy.set("sleep_distance", 90.0)
 		enemy.set("wake_distance", 80.0)
 		enemy.position = Vector3(x, _height(x, z) + 0.6, z)
+		var castle: Node3D = _world.call("get_castle", _active["id"]) if _world != null else null
+		if castle != null:
+			enemy.set("wall_center", castle.get("center"))
+			enemy.set("wall_radius", castle.get("radius"))
+			enemy.set("gate", castle.get("gate"))
 		add_child(enemy)
 		_alive.append(enemy)
 		enemy.connect("enemy_defeated", _on_enemy_defeated.bind(enemy))
@@ -136,12 +151,10 @@ func _on_enemy_defeated(_type: int, _xp: int, _gold: int, enemy: Node) -> void:
 func _conquer(camp: Dictionary) -> void:
 	_active = {}
 	conquered.append(str(camp["id"]))
-	_plant_banner(camp["pos"])
+	_capture(str(camp["id"]))
 	if _game_data != null:
 		_game_data.call("add_resource", 0, int(camp["gold"]))
 		_game_data.call("add_resource", 1, int(camp["ipek"]))
-		_game_data.call("restock_islikli_ok", 10)
-		_game_data.call("recharge_yada_stone", 1)
 		if str(camp["ongun"]) != "":
 			_game_data.call("add_ongun", str(camp["ongun"]))
 	message.emit("%s FETHEDİLDİ!  +%d altın" % [camp["name"], camp["gold"]])
@@ -154,21 +167,9 @@ func _conquer(camp: Dictionary) -> void:
 	_refresh_objective()
 
 
-func _plant_banner(pos: Vector2) -> void:
-	var y: float = _height(pos.x, pos.y)
-	for part: Array in [
-		[Vector3(0.16, 6.0, 0.16), Vector3(0.0, 3.0, 0.0), Color(0.30, 0.20, 0.12)],
-		[Vector3(2.0, 1.3, 0.08), Vector3(1.08, 5.2, 0.0), Color(0.16, 0.55, 0.66)]
-	]:
-		var box := BoxMesh.new()
-		box.size = part[0]
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = part[2]
-		var mi := MeshInstance3D.new()
-		mi.mesh = box
-		mi.material_override = mat
-		mi.position = Vector3(pos.x, y, pos.y) + (part[1] as Vector3)
-		add_child(mi)
+func _capture(id: String) -> void:
+	if _world != null:
+		_world.call("capture_castle", id)
 
 
 func _refresh_objective() -> void:
@@ -195,52 +196,23 @@ func _refresh_objective() -> void:
 	objective_changed.emit(text)
 
 
-# --- Pazar ---------------------------------------------------------------
-
-func is_near_market() -> bool:
-	if _player == null or not _active.is_empty():
-		return false
-	var p := Vector2(_player.global_position.x, _player.global_position.z)
-	for oba: Vector2 in FRIENDLY_OBAS:
-		if p.distance_to(oba) <= MARKET_RADIUS:
-			return true
-	return false
-
+# --- Demirci (pazar tezgâhında) --------------------------------------------
 
 func sharpen_price() -> int:
 	return 100 + 60 * sharpen_count
 
 
 func buy(item: String) -> String:
-	var prices: Dictionary = {"heal": 30, "arrows": 25, "yada": 60, "sharpen": sharpen_price()}
+	var prices: Dictionary = {"sharpen": sharpen_price()}
 	if _game_data == null or not prices.has(item):
 		return ""
-	if item == "heal" and float(_player.get("health")) >= float(_player.get("max_health")):
-		return "Canın zaten dolu."
-	if item == "arrows" and int(_game_data.get("islikli_ok_count")) >= int(_game_data.get("islikli_ok_max")):
-		return "Sadak zaten dolu."
-	if item == "yada" and int(_game_data.get("yada_stone_charges")) >= int(_game_data.get("yada_stone_max_charges")):
-		return "Yada Taşı zaten dolu."
 	if not bool(_game_data.call("spend_resource", 0, int(prices[item]))):
 		return "Altın yetmiyor (%d gerekli)." % int(prices[item])
 	Sfx.play("altin")
-	var result: String = ""
-	match item:
-		"heal":
-			_player.call("heal", 9999.0)
-			result = "Şifacı yaralarını sardı."
-		"arrows":
-			_game_data.call("restock_islikli_ok", 12)
-			result = "12 ıslıklı ok alındı."
-		"yada":
-			_game_data.call("recharge_yada_stone", 1)
-			result = "Yada Taşı yüklendi."
-		"sharpen":
-			sharpen_count += 1
-			_game_data.set("akkilic_base_damage", int(_game_data.get("akkilic_base_damage")) + 5)
-			result = "Akkılıç bilendi: +5 hasar."
+	sharpen_count += 1
+	_game_data.set("akkilic_base_damage", int(_game_data.get("akkilic_base_damage")) + 5)
 	save_game()
-	return result
+	return "Silahlar bilendi: bütün takıma +5 hasar."
 
 
 # --- Ölüm, kayıt ----------------------------------------------------------
@@ -269,6 +241,7 @@ func respawn() -> void:
 func new_campaign() -> void:
 	DirAccess.remove_absolute(SAVE_PATH)
 	_game_data.call("reset_all")
+	Progress.reset()
 	get_tree().reload_current_scene()
 
 
@@ -280,7 +253,7 @@ func save_game() -> void:
 		return
 	file.store_string(JSON.stringify({
 		"conquered": conquered, "sharpen": sharpen_count, "won": won,
-		"game": _game_data.call("to_dict")
+		"game": _game_data.call("to_dict"), "progress": Progress.to_dict()
 	}))
 
 
@@ -296,3 +269,4 @@ func load_game() -> void:
 	sharpen_count = int(data.get("sharpen", 0))
 	won = bool(data.get("won", false))
 	_game_data.call("from_dict", data.get("game", {}))
+	Progress.from_dict(data.get("progress", {}))

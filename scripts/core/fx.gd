@@ -28,6 +28,23 @@ static func damage_number(parent: Node, at: Vector3, amount: int) -> void:
 	tween.tween_callback(label.queue_free)
 
 
+static func floating_text(parent: Node, at: Vector3, text: String, color: Color) -> void:
+	var label := Label3D.new()
+	label.text = text
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.font_size = 52
+	label.outline_size = 14
+	label.pixel_size = 0.01
+	label.modulate = color
+	parent.add_child(label)
+	label.global_position = at
+	var tween := label.create_tween()
+	tween.tween_property(label, "global_position", at + Vector3(0.0, 1.0, 0.0), 0.9)
+	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.9).set_ease(Tween.EASE_IN)
+	tween.tween_callback(label.queue_free)
+
+
 static func sparks(parent: Node, at: Vector3, color: Color, count: int = 10, speed: float = 5.0) -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3(0.09, 0.09, 0.09)

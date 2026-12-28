@@ -1,0 +1,10 @@
+# Godot her derlemede yeniden uretir
+.godot/
+*.import
+assets/kk/*.png
+assets/models/*.png
+
+# Imza anahtarlari asla depoya girmez
+*.keystore
+*.p12
+*-gizli.txt

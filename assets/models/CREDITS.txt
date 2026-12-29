@@ -33,3 +33,7 @@ assets/kk/ — KayKit (Kay Lousberg, www.kaylousberg.com), CC0:
 
 assets/kk/cam_a, cam_b, mese, hus, cali (+ _uzak): Quaternius "Nature Pack" (CC0), Blender ile sadelestirildi.
 assets/ses/*.wav: bu proje icin sentezlendi.
+
+assets/anime/*.glb: VRoid Studio ornek modelleri (HairSample_Male, Darkness_Shibu, Vita, Victoria_Rubin, Vivi), lisans CC0
+(dosya icindeki VRM meta: "CC0"), kaynak github.com/madjin/vrm-samples. Sadelestirildi, yeniden renklendirildi,
+KayKit (CC0) animasyon ve silahlariyla birlestirildi.

@@ -8,6 +8,7 @@ const WorldMapScript = preload("res://scripts/ui/world_map.gd")
 const ConquestUIScript = preload("res://scripts/ui/conquest_ui.gd")
 const MenuScript = preload("res://scripts/ui/menu_ui.gd")
 const RoundButton = preload("res://scripts/ui/round_button.gd")
+const Marker = preload("res://scripts/ui/marker.gd")
 const Heroes = preload("res://scripts/player/heroes.gd")
 
 @export var player_path: NodePath
@@ -94,6 +95,28 @@ func open_market(village: String) -> void:
 	_menu.call("open_market", village)
 
 
+func open_talk(speaker: String, lines: Array) -> void:
+	_menu.call("open_talk", speaker, lines)
+
+
+# Büyük güç açılırken kahraman adı ekrandan kayar
+func _on_burst(hero: String, skill: String) -> void:
+	var banner := Label.new()
+	banner.text = "%s\n%s" % [hero, skill.to_upper()]
+	banner.add_theme_font_size_override("font_size", 40)
+	banner.add_theme_color_override("font_color", Color(1.0, 0.93, 0.7))
+	banner.add_theme_color_override("font_outline_color", Color(0.1, 0.06, 0.02))
+	banner.add_theme_constant_override("outline_size", 10)
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.position = Vector2(-420.0, 190.0)
+	_root.add_child(banner)
+	var tween: Tween = banner.create_tween()
+	tween.tween_property(banner, "position:x", 70.0, 0.22).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tween.tween_interval(0.7)
+	tween.tween_property(banner, "modulate:a", 0.0, 0.25)
+	tween.tween_callback(banner.queue_free)
+
+
 func open_planting(plot: Node) -> void:
 	_menu.call("open_planting", plot)
 
@@ -141,6 +164,7 @@ func _build_ui() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 
+	_root.add_child(Marker.new())
 	_build_bars()
 	_build_fps_and_status()
 	_build_virtual_joystick()
@@ -347,6 +371,7 @@ func _connect_player_signals() -> void:
 	_player.connect("stats_changed", _on_player_stats_changed)
 	_player.connect("mount_state_changed", _on_mount_state_changed)
 	_player.connect("notice", show_message)
+	_player.connect("burst_started", _on_burst)
 	Progress.toast.connect(show_message)
 
 

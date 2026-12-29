@@ -3,6 +3,8 @@ extends Control
 ## Açılış ekranı, duraklatma menüsü (görev, çanta, ayar), pazar ve ekim pencereleri.
 ## Açıkken oyun durur.
 
+const Heroes = preload("res://scripts/player/heroes.gd")
+
 var _hud: CanvasLayer
 var _shade: ColorRect
 var _panel: PanelContainer
@@ -12,6 +14,9 @@ var _village: String = ""
 var _plot: Node
 var _note: String = ""
 var _confirm_new: bool = false
+var _speaker: String = ""
+var _lines: Array = []
+var _line: int = 0
 
 
 func setup(hud: CanvasLayer) -> void:
@@ -65,6 +70,13 @@ func open_planting(plot: Node) -> void:
 	open("ekim")
 
 
+func open_talk(speaker: String, lines: Array) -> void:
+	_speaker = speaker
+	_lines = lines
+	_line = 0
+	open("konus")
+
+
 func close() -> void:
 	_page = ""
 	_shade.visible = false
@@ -109,6 +121,8 @@ func _render() -> void:
 		"gorev", "canta", "ayar": _page_pause()
 		"pazar": _page_market()
 		"ekim": _page_planting()
+		"konus": _page_talk()
+		"takim": _page_pause()
 
 
 func _page_title() -> void:
@@ -133,7 +147,7 @@ func _page_help() -> void:
 	_text("Nasıl Oynanır", 22, Color(1.0, 0.88, 0.55))
 	for line: String in [
 		"Sol çubukla yürü, ekranın sağını kaydırarak bak.",
-		"Sağdaki yüzlerle kahraman değiştir: Mete Han (gök), Umay (ateş), Börü (yel).",
+		"Sağdaki yüzlerle kahraman değiştir: Mete Han (gök), Umay (ateş), Asena (yel).",
 		"İki farklı elementi aynı düşmana vurursan tepkime olur, hasar katlanır.",
 		"Yıldız butonu dolunca büyük güç açılır.",
 		"Zıpla, havada bir daha basılı tut: kanat açılır.",
@@ -145,9 +159,25 @@ func _page_help() -> void:
 
 func _page_pause() -> void:
 	var tabs: HBoxContainer = _row()
-	for tab: Array in [["Görevler", "gorev"], ["Çanta", "canta"], ["Ayarlar", "ayar"]]:
+	for tab: Array in [["Görevler", "gorev"], ["Takım", "takim"], ["Çanta", "canta"], ["Ayarlar", "ayar"]]:
 		_button(tab[0], open.bind(tab[1]), tabs, Color(0.40, 0.34, 0.18, 0.98) if _page == tab[1] else Color(0.18, 0.22, 0.32, 0.95))
-	if _page == "gorev":
+	if _page == "takim":
+		var gold: int = int(get_node("/root/GameData").call("get_resource", 0))
+		_text("Altının: %d   •   Takım seviyesi %d" % [gold, Progress.level], 15, Color(0.96, 0.88, 0.55))
+		for h: Dictionary in Heroes.LIST:
+			var id: String = h["id"]
+			var row: HBoxContainer = _row()
+			var damage: int = int(float(h["damage"]) * Progress.power() * Progress.weapon_power(id))
+			var info: Label = _text("%s — silah %d\ncan %d • saldırı %d\n%s / %s" % [h["name"], Progress.weapons[id], int(float(h["hp"]) * Progress.power()), damage, h["skill"], h["burst"]], 14, Heroes.COLORS[h["element"]].lightened(0.4), row)
+			info.custom_minimum_size = Vector2(330, 0)
+			var btn: Button = _button("Geliştir (%d altın)" % Progress.weapon_cost(id) if Progress.weapons[id] < 10 else "En üst", func() -> void:
+				if Progress.upgrade_weapon(id):
+					Sfx.play("altin")
+				_render(), row, Color(0.40, 0.30, 0.16, 0.95))
+			btn.disabled = Progress.weapons[id] >= 10 or gold < Progress.weapon_cost(id)
+	elif _page == "gorev":
+		if Progress.story_goal() != "":
+			_text("Ana görev: %s" % Progress.story_goal(), 16, Color(1.0, 0.85, 0.45))
 		for q: Dictionary in Progress.QUESTS:
 			var done: bool = Progress.claimed.has(q["id"])
 			var have: int = mini(int(q["goal"]), int(Progress.stats.get(q["stat"], 0)))
@@ -201,6 +231,17 @@ func _trade(kind: String, crop: String, amount: int) -> void:
 	if _note != "Satacak ürün yok.":
 		Sfx.play("altin")
 	_render()
+
+
+func _page_talk() -> void:
+	_text(_speaker, 22, Color(1.0, 0.85, 0.45))
+	_text(str(_lines[_line]), 18)
+	_button("Devam" if _line < _lines.size() - 1 else "Tamam", func() -> void:
+		_line += 1
+		if _line >= _lines.size():
+			close()
+		else:
+			_render(), null, Color(0.20, 0.42, 0.34, 0.95))
 
 
 func _page_planting() -> void:

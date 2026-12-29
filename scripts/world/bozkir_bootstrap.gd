@@ -14,6 +14,21 @@ const Build = preload("res://scripts/world/build.gd")
 const Castle = preload("res://scripts/world/castle.gd")
 const Village = preload("res://scripts/world/village.gd")
 const Chest = preload("res://scripts/world/chest.gd")
+const Npc = preload("res://scripts/world/npc.gd")
+const Waypoint = preload("res://scripts/world/waypoint.gd")
+const DayCycle = preload("res://scripts/world/sky.gd")
+# [köy, model, ad, köy merkezine göre konum]
+const PEOPLE: Array[Array] = [
+	["han", "satici", "Aybike Bacı", Vector2(-6.5, 9.0)],
+	["bozkurt", "ciftci", "Tomris", Vector2(6.0, 1.0)],
+	["akca", "satici", "Bezirgân Selen", Vector2(-6.5, 9.0)],
+]
+# [kimlik, ad, konum]
+const WAYPOINT_SITES: Array[Array] = [
+	["han", "Han Otağı", Vector2(6.0, 14.0)], ["bozkurt", "Bozkurt Köyü", Vector2(-124.0, -112.0)],
+	["akca", "Akça Kervan Köyü", Vector2(116.0, 134.0)], ["bati", "Kızılkır Yolu", Vector2(-112.0, 70.0)],
+	["dogu", "Orman Kıyısı", Vector2(138.0, -30.0)], ["kuzey", "Ulukayın", Vector2(8.0, -150.0)],
+]
 # Kaleler: fetih kimliği, merkez, sur yarıçapı
 const CASTLE_SITES: Array[Array] = [
 	["gozcu", Vector2(0, -62), 18.0],
@@ -28,6 +43,7 @@ const CHEST_SPOTS: Array[Vector2] = [
 ]
 
 var _castles: Dictionary = {}
+var _day: DayCycle
 const MOUNTAIN_COUNT: int = 26
 const MOUNTAIN_RING_RADIUS: float = 298.0
 
@@ -291,6 +307,12 @@ func build_world() -> void:
 
 	if create_preview_camera:
 		_build_camera()
+	_day = DayCycle.new()
+	_day.sun = _sun
+	_day.env = _env
+	_day.sky_material = _env.sky.sky_material
+	_world_root.add_child(_day)
+	_day.apply()
 
 
 func _init_noise() -> void:
@@ -413,10 +435,18 @@ func _make_sky_material() -> ShaderMaterial:
 shader_type sky;
 
 uniform sampler2D clouds : filter_linear, repeat_enable;
+uniform vec3 horizon : source_color = vec3(0.74, 0.82, 0.88);
+uniform vec3 zenith : source_color = vec3(0.13, 0.34, 0.66);
+uniform float night = 0.0;
 
 void sky() {
 	float up = max(EYEDIR.y, 0.0);
-	vec3 col = mix(vec3(0.74, 0.82, 0.88), vec3(0.13, 0.34, 0.66), pow(up, 0.5));
+	vec3 col = mix(horizon, zenith, pow(up, 0.5));
+	if (night > 0.01 && EYEDIR.y > 0.05) {
+		vec3 cell = floor(EYEDIR * 160.0);
+		float star = step(0.9975, fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453));
+		col += vec3(star * night * 0.9);
+	}
 	if (LIGHT0_ENABLED) {
 		float s = max(dot(EYEDIR, LIGHT0_DIRECTION), 0.0);
 		col += vec3(1.0, 0.82, 0.55) * (pow(s, 700.0) * 2.0 + pow(s, 6.0) * 0.18);
@@ -425,7 +455,7 @@ void sky() {
 		vec2 uv = EYEDIR.xz / (EYEDIR.y + 0.16) * 0.28 + vec2(TIME * 0.004, 0.0);
 		float n = texture(clouds, uv).r;
 		float cover = smoothstep(0.52, 0.78, n) * smoothstep(0.0, 0.14, EYEDIR.y);
-		col = mix(col, mix(vec3(0.82, 0.85, 0.9), vec3(1.0, 0.97, 0.92), n), cover);
+		col = mix(col, mix(vec3(0.82, 0.85, 0.9), vec3(1.0, 0.97, 0.92), n) * mix(vec3(1.0), horizon + vec3(0.1), max(night, 0.35)), cover);
 	}
 	COLOR = col;
 }
@@ -537,64 +567,47 @@ func _build_terrain() -> void:
 
 
 func _build_distant_mountains() -> void:
+	var noise := FastNoiseLite.new()
+	noise.seed = 9
+	noise.frequency = 0.9
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-
-	var segs: int = 64
-	var inner_r: float = MOUNTAIN_RING_RADIUS - 28.0
-	var peak_r: float = MOUNTAIN_RING_RADIUS + 20.0
-	var outer_r: float = MOUNTAIN_RING_RADIUS + 95.0
-	var base_y: float = -25.0
-
-	var rock_low := Color(0.27, 0.25, 0.23)
-	var rock_mid := Color(0.35, 0.32, 0.29)
-	var snow_col := Color(0.74, 0.74, 0.76)
-
-	for i: int in range(segs):
-		var a0: float = (TAU / float(segs)) * float(i)
-		var a1: float = (TAU / float(segs)) * float(i + 1)
-
-		var h0: float = 34.0 + absf(sin(a0 * 5.0)) * 32.0 + absf(cos(a0 * 11.0)) * 18.0
-		var h1: float = 34.0 + absf(sin(a1 * 5.0)) * 32.0 + absf(cos(a1 * 11.0)) * 18.0
-
-		var in0 := Vector3(cos(a0) * inner_r, base_y, sin(a0) * inner_r)
-		var in1 := Vector3(cos(a1) * inner_r, base_y, sin(a1) * inner_r)
-		var pk0 := Vector3(cos(a0) * peak_r, h0, sin(a0) * peak_r)
-		var pk1 := Vector3(cos(a1) * peak_r, h1, sin(a1) * peak_r)
-		var out0 := Vector3(cos(a0) * outer_r, base_y, sin(a0) * outer_r)
-		var out1 := Vector3(cos(a1) * outer_r, base_y, sin(a1) * outer_r)
-
-		var c_pk0: Color = rock_mid.lerp(snow_col, clampf((h0 - 48.0) / 30.0, 0.0, 0.85))
-		var c_pk1: Color = rock_mid.lerp(snow_col, clampf((h1 - 48.0) / 30.0, 0.0, 0.85))
-
-		st.set_color(rock_low); st.add_vertex(in0)
-		st.set_color(c_pk0); st.add_vertex(pk0)
-		st.set_color(rock_low); st.add_vertex(in1)
-
-		st.set_color(rock_low); st.add_vertex(in1)
-		st.set_color(c_pk0); st.add_vertex(pk0)
-		st.set_color(c_pk1); st.add_vertex(pk1)
-
-		st.set_color(c_pk0); st.add_vertex(pk0)
-		st.set_color(rock_low); st.add_vertex(out0)
-		st.set_color(c_pk1); st.add_vertex(pk1)
-
-		st.set_color(c_pk1); st.add_vertex(pk1)
-		st.set_color(rock_low); st.add_vertex(out0)
-		st.set_color(rock_low); st.add_vertex(out1)
-
-	st.generate_normals()
-	var mi := MeshInstance3D.new()
-	mi.name = "UzakDagSirasi"
-	mi.mesh = st.commit()
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# [yarıçap, taban yükseklik, oynama, etek rengi, doruk rengi]
+	var layers: Array[Array] = [
+		[MOUNTAIN_RING_RADIUS + 90.0, 62.0, 55.0, Color(0.50, 0.66, 0.82), Color(0.72, 0.80, 0.94)],
+		[MOUNTAIN_RING_RADIUS + 25.0, 34.0, 38.0, Color(0.30, 0.48, 0.52), Color(0.42, 0.56, 0.74)],
+		[MOUNTAIN_RING_RADIUS - 30.0, 14.0, 18.0, Color(0.24, 0.40, 0.28), Color(0.34, 0.52, 0.42)],
+	]
+	var segs: int = 120
+	for li: int in range(layers.size()):
+		var layer: Array = layers[li]
+		var r: float = layer[0]
+		var tops: Array[Vector3] = []
+		for i: int in range(segs):
+			var a: float = TAU * i / segs
+			var n: float = absf(noise.get_noise_2d(cos(a) * 9.0 + li * 20.0, sin(a) * 9.0))
+			var jag: float = absf(noise.get_noise_2d(cos(a) * 30.0, sin(a) * 30.0 + li * 7.0))
+			tops.append(Vector3(cos(a) * r, float(layer[1]) + float(layer[2]) * (n * 1.6 + jag * 0.6), sin(a) * r))
+		for i: int in range(segs):
+			var t0: Vector3 = tops[i]
+			var t1: Vector3 = tops[(i + 1) % segs]
+			var b0 := Vector3(t0.x, -25.0, t0.z)
+			var b1 := Vector3(t1.x, -25.0, t1.z)
+			for v: Array in [[b0, 3], [t0, 4], [t1, 4], [b0, 3], [t1, 4], [b1, 3]]:
+				st.set_color(layer[v[1]])
+				st.add_vertex(v[0])
 	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.98
-	mat.metallic = 0.0
-	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	mi.material_override = mat
-	_world_root.add_child(mi)
+	mat.vertex_color_is_srgb = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.disable_fog = true
+	var ring := MeshInstance3D.new()
+	ring.name = "UzakDaglar"
+	ring.mesh = st.commit()
+	ring.material_override = mat
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_world_root.add_child(ring)
 
 
 func _normalize_glb_to_height(root: Node3D, target_height: float) -> void:
@@ -680,6 +693,25 @@ func _build_all_obas_and_landmarks() -> void:
 		var spot: Vector2 = CHEST_SPOTS[i]
 		chest.position = Vector3(spot.x, get_terrain_height(spot.x, spot.y), spot.y)
 		_world_root.add_child(chest)
+
+	for person: Array in PEOPLE:
+		var npc := Npc.new()
+		npc.npc_id = person[0]
+		npc.model_name = person[1]
+		npc.title = person[2]
+		var at: Vector2 = person[3]
+		for village: Array in VILLAGE_SITES:
+			if village[0] == person[0]:
+				at += village[1]
+		npc.position = Vector3(at.x, get_terrain_height(at.x, at.y), at.y)
+		_world_root.add_child(npc)
+	for site: Array in WAYPOINT_SITES:
+		var stone := Waypoint.new()
+		stone.waypoint_id = site[0]
+		stone.title = site[1]
+		var at: Vector2 = site[2]
+		stone.position = Vector3(at.x, get_terrain_height(at.x, at.y), at.y)
+		_world_root.add_child(stone)
 
 	var han := Node3D.new()
 	han.name = "HanOtagi"
@@ -1029,9 +1061,16 @@ func apply_quality(q: Dictionary) -> void:
 		if _sun.shadow_enabled:
 			_sun.directional_shadow_max_distance = q["shadow"]
 		# Gölge kapalıyken görüntü kararmasın; kısa görüşte sis ağaçların belirmesini gizler
-		_sun.light_energy = 1.2 if _sun.shadow_enabled else 1.7
+		if _day != null:
+			_day.boost = 1.0 if _sun.shadow_enabled else 1.4
+			_day.apply()
 	if _env != null:
 		_env.fog_density = clampf(0.42 / far_end, 0.0018, 0.005)
+		# Parıltı yalnız Güzel ayarında
+		_env.glow_enabled = q["msaa"]
+		_env.glow_intensity = 0.5
+		_env.glow_bloom = 0.05
+	get_tree().call_group("toon_chars", "set_outline", float(q["shadow"]) > 0.0)
 
 
 func _build_camera() -> void:

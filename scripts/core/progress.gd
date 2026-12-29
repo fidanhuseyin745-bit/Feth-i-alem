@@ -25,6 +25,26 @@ const QUESTS: Array[Dictionary] = [
 	{"id": "usta", "text": "Seviye 5 ol", "stat": "level", "goal": 5, "gold": 250},
 ]
 const STOCK_MAX: int = 10
+# Ana hikâye: hangi köylüyle, hangi şart sağlanınca konuşulur
+const STORY: Array[Dictionary] = [
+	{"npc": "han", "need": "", "gold": 30, "goal": "Han Otağı'nda Aybike Bacı ile konuş", "lines": [
+		"Hoş geldin Mete! Kızıl sancaklı haydutlar dört kaleyi tuttu.",
+		"Ama aç karnına savaşılmaz. Şu tarlaya bir ekin ek, büyüyünce biç.",
+		"Umay ile Asena da yanında. Sağdaki yüzlerden onlara geçebilirsin."]},
+	{"npc": "han", "need": "harvest", "gold": 80, "goal": "Bir ekin biç, sonra Aybike Bacı'ya dön", "lines": [
+		"İlk hasadın bereketli olsun!",
+		"Kuzeydeki Gözcü Kalesi yolumuzu kesiyor. Işık sütununu izle ve kaleyi al."]},
+	{"npc": "bozkurt", "need": "castle:gozcu", "gold": 150, "goal": "Gözcü Kalesi'ni al, sonra Bozkurt Köyü'nde Tomris'i bul", "lines": [
+		"Gözcü Kalesi düştü demek! Haber tez yayıldı.",
+		"Batıda Kızılkır, doğuda Orman Kalesi var. İkisini de alırsan Tepegöz'ün yolu açılır.",
+		"İki elementi aynı düşmana vurmayı unutma: ateşe rüzgâr kat, gör bak."]},
+	{"npc": "han", "need": "castle:kizilkir,orman", "gold": 250, "goal": "Kızılkır ve Orman kalelerini al, sonra Han Otağı'na dön", "lines": [
+		"Üç kale de senin. Geriye tek gözlü dev kaldı.",
+		"Tepegöz Hisarı batıdaki kızıl kanyonda. Silahlarını bilet, yemeğini al, öyle git."]},
+	{"npc": "han", "need": "castle:tepegoz", "gold": 600, "goal": "Tepegöz'ü devir, sonra Aybike Bacı'ya dön", "lines": [
+		"Tepegöz devrildi! Bozkır yeniden özgür.",
+		"Tarlalar senin, pazarlar senin, yollar senin. Sağ ol, Mete Han."]},
+]
 const BAG_MAX: int = 60
 
 var level: int = 1
@@ -35,6 +55,9 @@ var stock: Dictionary = {}
 var chests: Array = []
 var stats: Dictionary = {}
 var claimed: Array = []
+var story: int = 0
+var waypoints: Array = []
+var weapons: Dictionary = {}
 var _restock: float = 0.0
 
 
@@ -53,6 +76,9 @@ func reset() -> void:
 	chests = []
 	stats = {"harvest": 0, "sold": 0, "chest": 0, "kill": 0, "level": 1}
 	claimed = []
+	story = 0
+	waypoints = ["han"]
+	weapons = {"mete": 1, "umay": 1, "asena": 1}
 	changed.emit()
 
 
@@ -178,6 +204,68 @@ func consume(crop: String) -> bool:
 	return true
 
 
+# --- Hikâye --------------------------------------------------------------
+
+func _story_met(need: String) -> bool:
+	if need == "":
+		return true
+	if need == "harvest":
+		return int(stats["harvest"]) > 0
+	var manager: Node = get_tree().get_first_node_in_group("conquest")
+	if manager == null:
+		return false
+	for id: String in need.trim_prefix("castle:").split(","):
+		if not (manager.get("conquered") as Array).has(id):
+			return false
+	return true
+
+
+func story_goal() -> String:
+	return "" if story >= STORY.size() else str(STORY[story]["goal"])
+
+
+func story_ready(npc: String) -> bool:
+	return story < STORY.size() and STORY[story]["npc"] == npc and _story_met(STORY[story]["need"])
+
+
+# Köylüyle konuş: bekleyen görev varsa ilerlet, yoksa sohbet
+func talk(npc: String) -> Dictionary:
+	if story_ready(npc):
+		var step: Dictionary = STORY[story]
+		story += 1
+		_gold().call("add_resource", 0, int(step["gold"]))
+		toast.emit("Hikâye ilerledi: +%d altın" % int(step["gold"]))
+		add_xp(40)
+		return {"lines": step["lines"]}
+	var chat: Dictionary = {
+		"han": "Gök Taşlarına dokun, haritadan göz açıp kapayınca gidersin.",
+		"bozkurt": "Burada buğday pahalıya gider. Keteni ise Akça'da sat.",
+		"akca": "Kavun ve keten bizde iyi para eder, buğdayı bizden ucuza al.",
+	}
+	var lines: Array = [chat.get(npc, "Yolun açık olsun.")]
+	if story < STORY.size():
+		lines.append("Sıradaki iş: %s." % story_goal())
+	return {"lines": lines}
+
+
+# --- Silah geliştirme ----------------------------------------------------
+
+func weapon_cost(hero: String) -> int:
+	return 90 * int(weapons.get(hero, 1))
+
+
+func weapon_power(hero: String) -> float:
+	return 1.0 + 0.12 * float(int(weapons.get(hero, 1)) - 1)
+
+
+func upgrade_weapon(hero: String) -> bool:
+	if int(weapons[hero]) >= 10 or not bool(_gold().call("spend_resource", 0, weapon_cost(hero))):
+		return false
+	weapons[hero] = int(weapons[hero]) + 1
+	changed.emit()
+	return true
+
+
 # --- Sandık ve kayıt -----------------------------------------------------
 
 func open_chest(index: int) -> void:
@@ -193,7 +281,7 @@ func open_chest(index: int) -> void:
 
 func to_dict() -> Dictionary:
 	return {"level": level, "xp": xp, "goods": goods, "plots": plots, "stock": stock,
-		"chests": chests, "stats": stats, "claimed": claimed}
+		"chests": chests, "stats": stats, "claimed": claimed, "story": story, "waypoints": waypoints, "weapons": weapons}
 
 
 func from_dict(d: Dictionary) -> void:
@@ -211,4 +299,8 @@ func from_dict(d: Dictionary) -> void:
 	for k: String in d.get("stats", {}):
 		stats[k] = int(d["stats"][k])
 	claimed = d.get("claimed", [])
+	story = int(d.get("story", 0))
+	waypoints = d.get("waypoints", ["han"])
+	for k: String in d.get("weapons", {}):
+		weapons[k] = int(d["weapons"][k])
 	changed.emit()

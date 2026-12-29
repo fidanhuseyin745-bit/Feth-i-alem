@@ -6,10 +6,10 @@ const LIST: Array[Dictionary] = [
 	{"id": "mete", "name": "Mete Han", "model": "mete", "height": 2.1, "tint": Color(0.95, 0.76, 0.48),
 		"element": "gok", "hp": 130.0, "damage": 24.0, "ranged": false, "cooldown": 0.42,
 		"skill": "Gök Darbesi", "skill_cd": 6.0, "burst": "Yada Fırtınası"},
-	{"id": "umay", "name": "Umay", "model": "umay", "height": 2.1, "tint": Color(1.0, 0.86, 0.8),
+	{"id": "umay", "name": "Umay", "model": "umay", "height": 1.95, "tint": Color(1.0, 0.86, 0.8),
 		"element": "od", "hp": 95.0, "damage": 20.0, "ranged": true, "cooldown": 0.6,
 		"skill": "Od Çemberi", "skill_cd": 7.0, "burst": "Gök Taşı"},
-	{"id": "boru", "name": "Börü", "model": "boru", "height": 2.0, "tint": Color(0.78, 0.95, 0.8),
+	{"id": "asena", "name": "Asena", "model": "asena", "height": 2.0, "tint": Color(0.78, 0.95, 0.8),
 		"element": "yel", "hp": 105.0, "damage": 17.0, "ranged": true, "cooldown": 0.45,
 		"skill": "Yel Kasırgası", "skill_cd": 8.0, "burst": "Ok Yağmuru"},
 ]

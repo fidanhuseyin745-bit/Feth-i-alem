@@ -4,6 +4,12 @@ extends Node3D
 
 const LOOPS: Array[String] = ["Idle", "Running_A", "Walking_A", "Blocking"]
 const SOURCE_HEIGHT: float = 2.15
+const Toon = preload("res://scripts/core/toon.gd")
+# VRoid tabanlı anime modellerin kaynak boyları (CC0)
+const ANIME_HEIGHTS: Dictionary = {"mete": 1.807, "umay": 1.65, "asena": 1.713, "satici": 1.737, "ciftci": 1.66}
+
+# Kıyafet boyaları: her karakter kendi rengiyle ayırt edilir
+const DYES: Dictionary = {"umay": Color(0.66, 0.12, 0.08), "asena": Color(0.12, 0.46, 0.26), "satici": Color(0.12, 0.42, 0.55), "ciftci": Color(0.56, 0.38, 0.18)}
 
 static var _shadow_mesh: QuadMesh
 
@@ -13,24 +19,48 @@ var skeleton: Skeleton3D
 var _locomotion: String = "Idle"
 var _action_time: float = 0.0
 var _flash_material: StandardMaterial3D
+var _lined: Array[int] = []
+
+
+# Dış çizgi her parçayı ikinci kez çizdiği için zayıf ayarda kapatılır
+func set_outline(on: bool) -> void:
+	for i: int in range(mesh_node.mesh.get_surface_count()):
+		var mat := mesh_node.get_surface_override_material(i) as ShaderMaterial
+		if mat != null and _lined.has(i):
+			mat.next_pass = Toon.outline() if on else null
 
 
 func setup(model: String, height: float, tint: Color = Color.WHITE, with_shadow: bool = true) -> void:
-	var inst: Node3D = (load("res://assets/kk/%s.glb" % model) as PackedScene).instantiate()
-	inst.scale = Vector3.ONE * (height / SOURCE_HEIGHT)
+	var anime: bool = ANIME_HEIGHTS.has(model)
+	var path: String = ("res://assets/anime/%s.glb" if anime else "res://assets/kk/%s.glb") % model
+	var inst: Node3D = (load(path) as PackedScene).instantiate()
+	inst.scale = Vector3.ONE * (height / float(ANIME_HEIGHTS.get(model, SOURCE_HEIGHT)))
 	inst.rotation.y = PI  # oyunda ileri yön -Z
 	add_child(inst)
 	anim = inst.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 	skeleton = inst.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	mesh_node = inst.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
-	var source := mesh_node.get_active_material(0) as BaseMaterial3D
-	if source != null:
-		var mat := source.duplicate() as BaseMaterial3D
-		mat.albedo_color = tint
-		mat.roughness = 1.0
-		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-		mat.rim_enabled = false
-		mesh_node.material_override = mat
+	for i: int in range(mesh_node.mesh.get_surface_count()):
+		var source := mesh_node.mesh.surface_get_material(i) as BaseMaterial3D
+		if source == null:
+			continue
+		var label: String = source.resource_name
+		# Göz, kaş ve ağız katmanlarına dış çizgi çizilmez
+		var line: bool = not (label.contains("_FACE") or label.contains("_EYE"))
+		var tone: Color = tint
+		if anime:
+			# VRoid tenleri çok soluk: hafif sıcak ton ver
+			tone = Color(0.96, 0.82, 0.72) if label.contains("_SKIN") else Color(0.9, 0.9, 0.92)
+			# Saç ve kaş rengi dosyada çarpan olarak duruyor
+			tone *= source.albedo_color
+		var dye := Color(0, 0, 0, 0)
+		if label.contains("_CLOTH") and DYES.has(model):
+			dye = DYES[model]
+		mesh_node.set_surface_override_material(i, Toon.material(source.albedo_texture, tone, line, dye))
+		if line:
+			_lined.append(i)
+	add_to_group("toon_chars")
+	set_outline(float(PerfGuard.settings()["shadow"]) > 0.0)
 	for clip: String in LOOPS:
 		if anim.has_animation(clip):
 			anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR

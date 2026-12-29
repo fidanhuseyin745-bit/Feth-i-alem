@@ -8,6 +8,7 @@ var _manager: Node
 var _game_data: Node
 
 var _quest_label: Label
+var _story_label: Label
 var _gold_label: Label
 var _boss_bar: ProgressBar
 var _boss_label: Label
@@ -83,6 +84,11 @@ func _build_quest() -> void:
 	_quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_quest_label.custom_minimum_size = Vector2(268, 0)
 	box.add_child(_quest_label)
+	_story_label = _label(13, Color(1.0, 0.84, 0.4))
+	_story_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_story_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_story_label.custom_minimum_size = Vector2(268, 0)
+	box.add_child(_story_label)
 
 
 func _build_boss_bar() -> void:
@@ -165,5 +171,7 @@ func _process(delta: float) -> void:
 	if _tick < 0.25:
 		return
 	_tick = 0.0
+	var goal: String = Progress.story_goal()
+	_story_label.text = "◆ " + goal if goal != "" else ""
 	_gold_label.text = "Altın %d  •  Buğday %d  •  Kavun %d  •  Keten %d" % [
 		int(_game_data.call("get_resource", 0)), Progress.goods["bugday"], Progress.goods["kavun"], Progress.goods["keten"]]

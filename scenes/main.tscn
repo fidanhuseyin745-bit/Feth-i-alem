@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3 uid="uid://otuken_kok_boru_main"]
+[gd_scene load_steps=6 format=3 uid="uid://otuken_kok_boru_main"]
 
 [ext_resource type="Script" path="res://scripts/world/bozkir_bootstrap.gd" id="1_bozkir"]
 [ext_resource type="Script" path="res://scripts/player/mete_han_controller.gd" id="2_metehan"]
 [ext_resource type="Script" path="res://scripts/ui/mobile_hud.gd" id="4_hud"]
 [ext_resource type="Script" path="res://scripts/core/conquest_manager.gd" id="5_fetih"]
+[ext_resource type="Script" path="res://scripts/core/wild.gd" id="6_yaban"]
 
 [node name="Main" type="Node3D"]
 
@@ -24,6 +25,9 @@ camera_height = 3.0
 
 [node name="Fetih" type="Node3D" parent="."]
 script = ExtResource("5_fetih")
+
+[node name="Yaban" type="Node3D" parent="."]
+script = ExtResource("6_yaban")
 
 [node name="MobileHUD" type="CanvasLayer" parent="."]
 script = ExtResource("4_hud")

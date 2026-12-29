@@ -31,6 +31,7 @@ const CAMPS: Array[Dictionary] = [
 var conquered: Array[String] = []
 var sharpen_count: int = 0
 var won: bool = false
+var target_pos: Vector2 = Vector2.INF
 var save_enabled: bool = true
 
 var _player: CharacterBody3D
@@ -188,6 +189,7 @@ func _refresh_objective() -> void:
 		if not names.is_empty():
 			text = "Fethet: " + " / ".join(names)
 	text += "\nFetih %d/%d" % [conquered.size(), CAMPS.size()]
+	target_pos = target
 	if _world != null:
 		if target == Vector2.INF:
 			_world.call("clear_waypoint")
@@ -228,6 +230,7 @@ func _on_player_defeated() -> void:
 			enemy.queue_free()
 	_alive.clear()
 	_active = {}
+	get_tree().call_group("wild", "reset")
 	boss_cleared.emit()
 	save_game()
 	defeated.emit(lost)

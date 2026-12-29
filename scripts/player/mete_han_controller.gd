@@ -8,6 +8,7 @@ signal mount_state_changed(is_mounted: bool)
 signal hero_changed(index: int)
 signal notice(text: String)
 signal player_defeated
+signal burst_started(hero: String, skill: String)
 
 const CharModel = preload("res://scripts/core/char_model.gd")
 const Fx = preload("res://scripts/core/fx.gd")
@@ -71,6 +72,9 @@ var _air_jumped: bool = false
 var _gliding: bool = false
 var _wings: MeshInstance3D
 var _slash_fx_timer: float = 0.0
+var _cine: float = 0.0
+var _swimming: bool = false
+var _splash_timer: float = 0.0
 var _shake_intensity: float = 0.0
 
 var _camera_yaw: float = 0.0
@@ -346,6 +350,42 @@ func _build_vfx() -> void:
 	_dust_particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_dust_particles)
 
+	# Havada süzülen ışık tozları
+	var mote := QuadMesh.new()
+	mote.size = Vector2(0.1, 0.1)
+	var glow := _make_slash_material()
+	glow.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	glow.vertex_color_use_as_albedo = false
+	glow.albedo_color = Color(1.0, 0.95, 0.65, 0.75)
+	# Kare değil yumuşak nokta görünsün
+	var dot := GradientTexture2D.new()
+	dot.gradient = Gradient.new()
+	dot.gradient.set_color(0, Color.WHITE)
+	dot.gradient.set_color(1, Color(1, 1, 1, 0))
+	dot.fill = GradientTexture2D.FILL_RADIAL
+	dot.fill_from = Vector2(0.5, 0.5)
+	dot.fill_to = Vector2(1.0, 0.5)
+	dot.width = 32
+	dot.height = 32
+	glow.albedo_texture = dot
+	mote.material = glow
+	var motes := CPUParticles3D.new()
+	motes.mesh = mote
+	motes.amount = 45
+	motes.lifetime = 6.0
+	motes.preprocess = 6.0
+	motes.local_coords = false
+	motes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	motes.emission_box_extents = Vector3(14.0, 3.0, 14.0)
+	motes.position.y = 3.0
+	motes.direction = Vector3(1.0, 0.2, 0.3)
+	motes.spread = 60.0
+	motes.gravity = Vector3.ZERO
+	motes.initial_velocity_min = 0.3
+	motes.initial_velocity_max = 0.9
+	motes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(motes)
+
 	# Süzülme kanadı
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -409,7 +449,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func jump() -> bool:
 	if is_dead or is_mounted:
 		return false
-	if is_on_floor():
+	if is_on_floor() or _swimming:
 		velocity.y = JUMP_SPEED
 	elif not _air_jumped and stamina >= 8.0:
 		# Havada ikinci zıplama kanatları açar
@@ -492,6 +532,16 @@ func _update_movement(delta: float) -> void:
 	else:
 		velocity.y -= GRAVITY * delta
 
+	# Derin suda yüzer
+	_swimming = global_position.y < -2.2
+	if _swimming:
+		velocity.y = (-2.3 - global_position.y) * 5.0 if velocity.y < 3.0 else velocity.y
+		_air_jumped = false
+		_splash_timer -= delta
+		if _splash_timer <= 0.0 and Vector2(velocity.x, velocity.z).length() > 1.0:
+			_splash_timer = 0.3
+			Fx.shock_ring(get_parent(), Vector3(global_position.x, -1.9, global_position.z), 1.3, Color(0.85, 0.97, 1.0, 0.7))
+
 	_gliding = not on_floor and _air_jumped and glide_held and velocity.y < 0.0 and stamina > 0.0
 	if _gliding:
 		velocity.y = maxf(velocity.y, -1.8)
@@ -503,7 +553,9 @@ func _update_movement(delta: float) -> void:
 	var is_moving: bool = move_dir.length_squared() > 0.01
 	var sprinting: bool = dash_held and is_moving and on_floor and not is_mounted and stamina > 1.0
 	var speed: float = MOUNTED_SPEED if is_mounted else FOOT_SPEED
-	if _gliding:
+	if _swimming:
+		speed = 4.6
+	elif _gliding:
 		speed = WING_SPEED
 	elif sprinting:
 		speed = SPRINT_SPEED
@@ -549,7 +601,9 @@ func _update_camera(_delta: float) -> void:
 		cos(Time.get_ticks_msec() * 0.09) * _shake_intensity,
 		0.0
 	)
-	_camera.position = Vector3(0.0, 0.0, camera_distance + (2.5 if is_mounted else 0.0)) + shake_offset
+	_cine = maxf(0.0, _cine - _delta)
+	var zoom: float = 1.0 - 0.45 * clampf(_cine / 0.6, 0.0, 1.0)
+	_camera.position = Vector3(0.0, 0.0, (camera_distance + (2.5 if is_mounted else 0.0)) * zoom) + shake_offset
 	var worlds: Array[Node] = get_tree().get_nodes_in_group("world_bootstrap")
 	if not worlds.is_empty() and worlds[0].has_method("get_terrain_height"):
 		var cam_pos: Vector3 = _camera.global_position
@@ -583,7 +637,7 @@ func _damage(mult: float = 1.0) -> int:
 	if _game_data != null:
 		# Demircide bileme ve ongunlar bütün takıma işler
 		base += float(_game_data.call("get_akkilic_total_damage")) - 24.0
-	return int(base * Progress.power() * mult)
+	return int(base * Progress.power() * Progress.weapon_power(h["id"]) * mult)
 
 
 func gain_energy(amount: float) -> void:
@@ -717,7 +771,11 @@ func use_burst() -> bool:
 	party[active]["energy"] = 0.0
 	var h: Dictionary = Heroes.LIST[active]
 	var element: String = h["element"]
-	notice.emit(str(h["burst"]).to_upper() + "!")
+	burst_started.emit(str(h["name"]), str(h["burst"]))
+	# Kısa ağır çekim ve yakın kamera
+	_cine = 0.9
+	Engine.time_scale = 0.35
+	get_tree().create_timer(0.45, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
 	_invulnerable_timer = maxf(_invulnerable_timer, 1.2)
 	_model.act("Spellcast_Raise", 0.9)
 	Sfx.play("firtina", 0.0, 0.03)

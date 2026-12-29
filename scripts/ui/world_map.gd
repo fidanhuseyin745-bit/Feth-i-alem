@@ -35,7 +35,16 @@ func setup(world_bootstrap: Node, player_node: Node3D) -> void:
 	_world = world_bootstrap
 	_player = player_node
 	if _world != null and _world.has_method("get_oba_list"):
-		_oba_list = _world.call("get_oba_list")
+		_oba_list = []
+		for oba: Dictionary in _world.call("get_oba_list"):
+			var copy: Dictionary = oba.duplicate()
+			var stone: String = {"han_otagi": "han", "dogu_ormani": "dogu"}.get(copy.get("id", ""), "")
+			for site: Array in _world.get("WAYPOINT_SITES"):
+				if (site[2] as Vector2).distance_to(copy["pos"]) < 45.0:
+					stone = site[0]
+			if stone != "":
+				copy["stone"] = stone
+			_oba_list.append(copy)
 	_bake_map_texture()
 	_build_minimap()
 	_build_fullscreen_map()
@@ -294,14 +303,19 @@ func _on_full_map_gui_input(event: InputEvent) -> void:
 func _select_oba(oba: Dictionary) -> void:
 	_selected_oba = oba
 	_info_title.text = "%s — %s" % [str(oba["name"]), str(oba["faction"])]
-	_info_desc.text = str(oba["features"])
-	_btn_fast_travel.disabled = not bool(oba["fast_travel"])
+	var open: bool = oba.has("stone") and Progress.waypoints.has(oba["stone"])
+	_info_desc.text = str(oba["features"]) if open else str(oba["features"]) + " (Işınlanmak için Gök Taşı'nı uyandır)"
+	_btn_fast_travel.disabled = not open
 
 
 func _on_fast_travel_pressed() -> void:
 	if _selected_oba.is_empty() or _player == null:
 		return
 	var target: Vector2 = _selected_oba["pos"]
+	for stone: Node in get_tree().get_nodes_in_group("waypoints"):
+		var at := Vector2((stone as Node3D).global_position.x, (stone as Node3D).global_position.z)
+		if stone.get("waypoint_id") == _selected_oba.get("stone"):
+			target = at - Vector2(0.0, 12.0) + Vector2(2.5, 2.5)
 	var y: float = 0.5
 	if _world != null and _world.has_method("get_terrain_height"):
 		y = float(_world.call("get_terrain_height", target.x, target.y + 12.0)) + 1.0

@@ -8,3 +8,4 @@ assets/models/*.png
 *.keystore
 *.p12
 *-gizli.txt
+assets/anime/*.png

@@ -8,7 +8,8 @@ const WORLD_SIZE: float = 640.0
 const HALF_WORLD: float = 320.0
 const GRID_RES: int = 128
 const TERRAIN_CHUNKS: int = 8
-const TREE_CELL: float = 60.0
+const TREE_BASE_CELL: float = 60.0
+const TREE_CELL: float = 120.0
 const GrassField = preload("res://scripts/world/grass_field.gd")
 const Build = preload("res://scripts/world/build.gd")
 const Castle = preload("res://scripts/world/castle.gd")
@@ -988,6 +989,7 @@ void fragment() {
 func _build_chunked_multimeshes() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2026
+	var density_scale: int = roundi(TREE_CELL * TREE_CELL / (TREE_BASE_CELL * TREE_BASE_CELL))
 	_leaf_materials.clear()
 	var leaf: ShaderMaterial = _leaf_material()
 	var meshes: Dictionary = {}
@@ -1008,10 +1010,10 @@ func _build_chunked_multimeshes() -> void:
 			elif o.x < -120.0:
 				mix = [["cali", 4, 0.7, 1.3]]
 			for entry: Array in mix:
-				var items: Array[Transform3D] = _scatter(rng, o, TREE_CELL, entry[1], entry[2], entry[3], 26.0)
+				var items: Array[Transform3D] = _scatter(rng, o, TREE_CELL, int(entry[1]) * density_scale, entry[2], entry[3], 26.0)
 				_add_multimesh(meshes[entry[0]][0], items, c, _near_trees, leaf, true)
 				_add_multimesh(meshes[entry[0]][1], items, c, _far_trees, leaf)
-			_add_multimesh(rock, _scatter(rng, o, TREE_CELL, 5, 2.5, 8.0, 22.0), c, _rocks)
+			_add_multimesh(rock, _scatter(rng, o, TREE_CELL, 5 * density_scale, 2.5, 8.0, 22.0), c, _rocks)
 
 
 func _build_grass() -> void:
@@ -1167,7 +1169,7 @@ func apply_graphics_preset(preset_index: int) -> void:
 func apply_quality(q: Dictionary) -> void:
 	var near_end: float = q["near"]
 	var far_end: float = q["far"]
-	var half: float = TREE_CELL * 0.5
+	var half: float = TREE_CELL * 0.70710678
 	for t: MultiMeshInstance3D in _near_trees:
 		if is_instance_valid(t):
 			t.visibility_range_end = near_end + half

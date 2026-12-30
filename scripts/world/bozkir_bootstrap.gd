@@ -303,7 +303,9 @@ func build_world() -> void:
 	_build_grass()
 	_build_decor()
 	_build_waypoint_beacon()
-	apply_graphics_preset(_current_preset)
+	# Kayıtlı ayar ve basamak korunur
+	_current_preset = PerfGuard.preset
+	apply_quality(PerfGuard.settings())
 
 	if create_preview_camera:
 		_build_camera()
@@ -1191,9 +1193,9 @@ func apply_quality(q: Dictionary) -> void:
 		_sun.shadow_enabled = float(q["shadow"]) > 0.0
 		if _sun.shadow_enabled:
 			_sun.directional_shadow_max_distance = q["shadow"]
-		# Gölge kapalıyken görüntü kararmasın; kısa görüşte sis ağaçların belirmesini gizler
+		# Gölge kapanınca renkler soluk patlamasın
 		if _day != null:
-			_day.boost = 1.0 if _sun.shadow_enabled else 1.4
+			_day.boost = 1.0
 			_day.apply()
 	if _env != null:
 		_env.fog_density = clampf(0.34 / far_end, 0.0014, 0.0042)
@@ -1201,7 +1203,6 @@ func apply_quality(q: Dictionary) -> void:
 		_env.glow_enabled = q["msaa"]
 		_env.glow_intensity = 0.5
 		_env.glow_bloom = 0.05
-	get_tree().call_group("toon_chars", "set_outline", float(q["shadow"]) > 0.0)
 
 
 func _build_camera() -> void:

@@ -9,18 +9,20 @@ const WINDOW: float = 1.0
 # Oran yerine satır: 720p telefon hiç küçültülmez, 1440p telefon boşuna yorulmaz.
 const SHARP_LINES: float = 810.0
 const MIN_SCALE: float = 0.6
-# [ot oranı, yakın ağaç oranı, görüş oranı, gölge mesafesi oranı, MSAA, çözünürlük tabanda mı]
+# [ot oranı, yakın ağaç oranı, görüş oranı, gölge mesafesi oranı, MSAA, düşük çözünürlük]
+# Sıra: önce gözün az fark ettiği yük (MSAA, gölge), çevre (ot, ağaç, görüş) en son.
 const LEVELS: Array[Array] = [
 	[1.0, 1.0, 1.0, 1.0, true, false],
-	[0.7, 1.0, 1.0, 1.0, true, false],
-	[0.5, 0.85, 0.8, 1.0, true, false],
-	[0.5, 0.85, 0.8, 0.65, false, false],
-	[0.35, 0.7, 0.65, 0.55, false, false],
-	[0.25, 0.6, 0.55, 0.5, false, true],
-	# Son çare: gölgesiz. Yalnız 30 FPS bile tutmuyorsa.
-	[0.25, 0.6, 0.55, 0.0, false, true],
+	[1.0, 1.0, 1.0, 1.0, false, false],
+	[1.0, 1.0, 1.0, 0.6, false, false],
+	[0.85, 1.0, 1.0, 0.0, false, false],
+	[0.75, 1.0, 1.0, 0.0, false, true],
+	[0.6, 0.85, 0.85, 0.0, false, true],
+	# Son çare: yalnız 30 FPS bile tutmuyorsa
+	[0.45, 0.75, 0.75, 0.0, false, true],
 ]
 const MAX_LEVEL_60: int = 5
+const SAVE_PATH: String = "user://grafik.json"
 # Akıcı, Dengeli, Güzel
 const PRESETS: Array[Dictionary] = [
 	{"lines": 810.0, "tufts": 1800, "grass_area": 40.0, "shadow": 0.0, "near": 30.0, "far": 140.0, "msaa": false, "glow": false},
@@ -50,6 +52,24 @@ var _warmup: float = 4.0
 func _ready() -> void:
 	Engine.max_fps = target_fps
 	get_window().size_changed.connect(_apply_scale)
+	_load()
+	_apply.call_deferred()
+
+
+# Seçilen ayar ve telefonun kaldırdığı basamak hatırlanır: her açılışta baştan denenmez
+func _load() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if data is Dictionary:
+		preset = clampi(int(data.get("preset", 1)), 0, PRESETS.size() - 1)
+		level = clampi(int(data.get("level", 0)), 0, MAX_LEVEL_60)
+
+
+func _save() -> void:
+	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify({"preset": preset, "level": mini(level, MAX_LEVEL_60)}))
 
 
 func set_preset(index: int) -> void:
@@ -61,6 +81,7 @@ func set_preset(index: int) -> void:
 	_set_target(60)
 	_warmup = 2.0
 	_apply()
+	_save()
 
 
 # Ekran kaç piksel olursa olsun 3B en az `lines` satır çizilir (ekran yetiyorsa)
@@ -72,9 +93,11 @@ func settings() -> Dictionary:
 	var base: Dictionary = PRESETS[preset]
 	var step: Array = LEVELS[level]
 	var size: Vector2i = get_window().size
-	var lines: float = SHARP_LINES if step[5] else float(base["lines"])
+	var short_side: float = float(mini(size.x, size.y))
+	# Düşük basamakta 720p telefon da biraz (0.85) küçültülür
+	var lines: float = minf(SHARP_LINES, short_side * 0.85) if step[5] else float(base["lines"])
 	return {
-		"scale": render_scale(lines, float(mini(size.x, size.y))),
+		"scale": render_scale(lines, short_side),
 		"tufts": int(int(base["tufts"]) * float(step[0])),
 		"grass_area": base["grass_area"],
 		"shadow": float(base["shadow"]) * float(step[3]),
@@ -121,6 +144,7 @@ func _process(delta: float) -> void:
 
 
 func sample(fps: float) -> void:
+	var before: int = level
 	_since_up += 1
 	if fps < target_fps * 0.9:
 		_slow += 1
@@ -161,3 +185,5 @@ func sample(fps: float) -> void:
 				_set_target(60)
 				level = 2
 				_apply()
+	if level != before:
+		_save()

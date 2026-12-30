@@ -22,8 +22,16 @@ var _flash_material: StandardMaterial3D
 var _lined: Array[int] = []
 
 
-# Dış çizgi her parçayı ikinci kez çizdiği için zayıf ayarda kapatılır
+# Uzakta fark edilmeyen yükler: dış çizgi ve gölge düşürme yalnız yakında
+const OUTLINE_RANGE: float = 16.0
+const CAST_RANGE: float = 22.0
+
+var _outline_on: bool = true
+var _lod_time: float = 0.0
+
+
 func set_outline(on: bool) -> void:
+	_outline_on = on
 	for i: int in range(mesh_node.mesh.get_surface_count()):
 		var mat := mesh_node.get_surface_override_material(i) as ShaderMaterial
 		if mat != null and _lined.has(i):
@@ -53,14 +61,15 @@ func setup(model: String, height: float, tint: Color = Color.WHITE, with_shadow:
 			tone = Color(0.96, 0.82, 0.72) if label.contains("_SKIN") else Color(0.9, 0.9, 0.92)
 			# Saç ve kaş rengi dosyada çarpan olarak duruyor
 			tone *= source.albedo_color
+			# Silahlar güneşte bembeyaz parlamasın
+			if label.ends_with("_texture"):
+				tone = Color(0.55, 0.6, 0.7)
 		var dye := Color(0, 0, 0, 0)
 		if label.contains("_CLOTH") and DYES.has(model):
 			dye = DYES[model]
 		mesh_node.set_surface_override_material(i, Toon.material(source.albedo_texture, tone, line, dye))
 		if line:
 			_lined.append(i)
-	add_to_group("toon_chars")
-	set_outline(float(PerfGuard.settings()["shadow"]) > 0.0)
 	for clip: String in LOOPS:
 		if anim.has_animation(clip):
 			anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
@@ -141,6 +150,15 @@ func flash() -> void:
 
 
 func _process(delta: float) -> void:
+	_lod_time -= delta
+	if _lod_time <= 0.0:
+		_lod_time = 0.4
+		var cam: Camera3D = get_viewport().get_camera_3d()
+		if cam != null:
+			var dist: float = cam.global_position.distance_to(global_position)
+			if (dist < OUTLINE_RANGE) != _outline_on:
+				set_outline(dist < OUTLINE_RANGE)
+			mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if dist < CAST_RANGE else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if _action_time > 0.0:
 		_action_time -= delta
 		if _action_time <= 0.0:

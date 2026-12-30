@@ -1,25 +1,37 @@
 extends Node
 
-## FPS booster: kare süresini izler. Yetişemezse kalite basamaklarını sırayla iner
-## (çözünürlük, ot yoğunluğu, görüş mesafesi, gölge), en sonda 30 FPS'e sabitler.
-## Uzun süre rahat giderse basamakları geri çıkar.
+## FPS booster: kare süresini izler. Yetişemezse önce kaybı az fark edilen yükü atar
+## (ot, görüş mesafesi, gölge mesafesi, MSAA), çözünürlüğü en son ve yalnız netlik tabanına
+## kadar indirir; o da yetmezse 30 FPS'e sabitler. Uzun süre rahat giderse geri çıkar.
 
 const WINDOW: float = 1.0
-# [çözünürlük farkı, ot oranı, gölge açık mı, görüş mesafesi oranı]
+# 3B görüntünün inebileceği en az satır sayısı (ekranın kısa kenarı): 1080p'de 0.75 ölçek.
+# Oran yerine satır: 720p telefon hiç küçültülmez, 1440p telefon boşuna yorulmaz.
+const SHARP_LINES: float = 810.0
+const MIN_SCALE: float = 0.6
+# [ot oranı, yakın ağaç oranı, görüş oranı, gölge mesafesi oranı, MSAA, çözünürlük tabanda mı]
 const LEVELS: Array[Array] = [
-	[0.0, 1.0, true, 1.0],
-	[-0.1, 0.85, true, 1.0],
-	[-0.15, 0.65, true, 0.85],
-	[-0.2, 0.6, false, 0.85],
-	[-0.3, 0.45, false, 0.7],
-	[-0.35, 0.3, false, 0.55],
+	[1.0, 1.0, 1.0, 1.0, true, false],
+	[0.7, 1.0, 1.0, 1.0, true, false],
+	[0.5, 0.85, 0.8, 1.0, true, false],
+	[0.5, 0.85, 0.8, 0.65, false, false],
+	[0.35, 0.7, 0.65, 0.55, false, false],
+	[0.25, 0.6, 0.55, 0.5, false, true],
+	# Son çare: gölgesiz. Yalnız 30 FPS bile tutmuyorsa.
+	[0.25, 0.6, 0.55, 0.0, false, true],
 ]
+const MAX_LEVEL_60: int = 5
 # Akıcı, Dengeli, Güzel
 const PRESETS: Array[Dictionary] = [
-	{"scale": 0.75, "tufts": 1800, "grass_area": 40.0, "shadow": 0.0, "near": 30.0, "far": 140.0, "msaa": false},
-	{"scale": 0.85, "tufts": 3200, "grass_area": 52.0, "shadow": 34.0, "near": 50.0, "far": 190.0, "msaa": false},
-	{"scale": 1.0, "tufts": 5000, "grass_area": 64.0, "shadow": 55.0, "near": 75.0, "far": 260.0, "msaa": true},
+	{"lines": 810.0, "tufts": 1800, "grass_area": 40.0, "shadow": 0.0, "near": 30.0, "far": 140.0, "msaa": false, "glow": false},
+	{"lines": 918.0, "tufts": 3200, "grass_area": 52.0, "shadow": 34.0, "near": 50.0, "far": 190.0, "msaa": true, "glow": false},
+	{"lines": 1080.0, "tufts": 5000, "grass_area": 64.0, "shadow": 55.0, "near": 75.0, "far": 260.0, "msaa": true, "glow": true},
 ]
+# Basamak çıkmadan önce beklenen rahat saniye; çıkıp hemen geri düşerse ikiye katlanır
+const UP_WAIT: int = 8
+const UP_WAIT_MAX: int = 128
+# Bu süre içinde geri düşüş, çıkışın erken olduğunu gösterir
+const BOUNCE_WINDOW: int = 20
 
 var target_fps: int = 60
 var level: int = 0
@@ -30,33 +42,47 @@ var _slow: int = 0
 var _fast: int = 0
 var _calm: int = 0
 var _retry_after: int = 30
+var _up_wait: int = UP_WAIT
+var _since_up: int = BOUNCE_WINDOW
 var _warmup: float = 4.0
 
 
 func _ready() -> void:
 	Engine.max_fps = target_fps
+	get_window().size_changed.connect(_apply_scale)
 
 
 func set_preset(index: int) -> void:
 	preset = clampi(index, 0, PRESETS.size() - 1)
 	level = 0
 	_retry_after = 30
+	_up_wait = UP_WAIT
+	_since_up = BOUNCE_WINDOW
 	_set_target(60)
 	_warmup = 2.0
 	_apply()
 
 
+# Ekran kaç piksel olursa olsun 3B en az `lines` satır çizilir (ekran yetiyorsa)
+func render_scale(lines: float, short_side: float) -> float:
+	return clampf(lines / maxf(1.0, short_side), MIN_SCALE, 1.0)
+
+
 func settings() -> Dictionary:
 	var base: Dictionary = PRESETS[preset]
 	var step: Array = LEVELS[level]
+	var size: Vector2i = get_window().size
+	var lines: float = SHARP_LINES if step[5] else float(base["lines"])
 	return {
-		"scale": maxf(0.5, float(base["scale"]) + float(step[0])),
-		"tufts": int(int(base["tufts"]) * float(step[1])),
+		"scale": render_scale(lines, float(mini(size.x, size.y))),
+		"tufts": int(int(base["tufts"]) * float(step[0])),
 		"grass_area": base["grass_area"],
-		"shadow": float(base["shadow"]) if step[2] else 0.0,
-		"near": float(base["near"]) * float(step[3]),
-		"far": float(base["far"]) * float(step[3]),
-		"msaa": base["msaa"] and level == 0,
+		"shadow": float(base["shadow"]) * float(step[3]),
+		"near": float(base["near"]) * float(step[1]),
+		"far": float(base["far"]) * float(step[2]),
+		"aa": base["msaa"] and step[4],
+		# Dünya "msaa" anahtarını parıltıyı açmak için okuyor
+		"msaa": base["glow"] and step[4],
 	}
 
 
@@ -68,11 +94,15 @@ func _set_target(fps: int) -> void:
 	_calm = 0
 
 
+func _apply_scale() -> void:
+	get_viewport().scaling_3d_scale = settings()["scale"]
+
+
 func _apply() -> void:
 	var now: Dictionary = settings()
 	var vp: Viewport = get_viewport()
 	vp.scaling_3d_scale = now["scale"]
-	vp.msaa_3d = Viewport.MSAA_2X if now["msaa"] else Viewport.MSAA_DISABLED
+	vp.msaa_3d = Viewport.MSAA_2X if now["aa"] else Viewport.MSAA_DISABLED
 	get_tree().call_group("world_bootstrap", "apply_quality", now)
 
 
@@ -91,6 +121,7 @@ func _process(delta: float) -> void:
 
 
 func sample(fps: float) -> void:
+	_since_up += 1
 	if fps < target_fps * 0.9:
 		_slow += 1
 		_fast = 0
@@ -102,9 +133,14 @@ func sample(fps: float) -> void:
 		_slow = 0
 		_fast = 0
 
-	if _slow >= 2:
+	if _slow >= 3:
 		_slow = 0
-		if level < LEVELS.size() - 1:
+		# Az önce çıkılan basamak tutmadıysa bir dahaki denemeyi geciktir
+		if _since_up < BOUNCE_WINDOW:
+			_up_wait = mini(_up_wait * 2, UP_WAIT_MAX)
+			_since_up = BOUNCE_WINDOW
+		var max_level: int = MAX_LEVEL_60 if target_fps > 30 else LEVELS.size() - 1
+		if level < max_level:
 			level += 1
 			_apply()
 		elif target_fps > 30:
@@ -113,9 +149,10 @@ func sample(fps: float) -> void:
 			_set_target(30)
 			level = 2
 			_apply()
-	elif _fast >= 8:
+	elif _fast >= _up_wait:
 		if level > 0:
 			_fast = 0
+			_since_up = 0
 			level -= 1
 			_apply()
 		elif target_fps == 30:

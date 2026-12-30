@@ -196,6 +196,7 @@ func _page_pause() -> void:
 		_button("Grafik: %s" % ["Akıcı", "Dengeli", "Güzel"][PerfGuard.preset], func() -> void:
 			world.call("apply_graphics_preset", (PerfGuard.preset + 1) % 3)
 			_render())
+		_text(["Eski telefonlar için: gölgesiz, az ot.", "Önerilen: gölgeli ve pürüzsüz kenarlar.", "Güçlü telefonlar için: en net görüntü, uzak görüş, parıltı."][PerfGuard.preset], 13)
 		_button("Ses: Kapalı" if Sfx.muted else "Ses: Açık", func() -> void:
 			Sfx.toggle_mute()
 			_render())

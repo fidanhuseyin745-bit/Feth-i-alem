@@ -3,15 +3,19 @@ extends Node
 ## Gün döngüsü: sabah, öğle, gün batımı ve aydınlık bir gece.
 
 const DAY_LENGTH: float = 480.0
-# [an, güneş rengi, güneş gücü, ortam rengi, ufuk, tepe, güneş yüksekliği]
+# [an, güneş rengi, güneş gücü, ortam rengi, ufuk, tepe, güneş yüksekliği, ortam gücü, gecelik]
+# Anime renkleri: sıcak turuncu ışık zeytin rengi zemini kahveye çevirdiği için güneş pembeye,
+# gölgeler mavi-mora kayar. 0.72 ve 0.965 ara anları turuncu-mavi karışımının çamurlaşmasını önler.
 const KEYS: Array[Array] = [
-	[0.0, Color(1.0, 0.82, 0.62), 1.05, Color(0.66, 0.66, 0.86), Color(0.95, 0.78, 0.66), Color(0.24, 0.42, 0.72), -24.0],
-	[0.22, Color(1.0, 0.95, 0.84), 1.2, Color(0.62, 0.72, 0.9), Color(0.72, 0.85, 0.95), Color(0.1, 0.36, 0.76), -52.0],
-	[0.5, Color(1.0, 0.92, 0.76), 1.2, Color(0.62, 0.70, 0.86), Color(0.74, 0.82, 0.88), Color(0.13, 0.34, 0.66), -40.0],
-	[0.66, Color(1.0, 0.68, 0.46), 1.15, Color(0.82, 0.68, 0.82), Color(1.0, 0.58, 0.38), Color(0.24, 0.22, 0.52), -16.0],
-	[0.78, Color(0.45, 0.6, 1.0), 0.6, Color(0.34, 0.46, 0.95), Color(0.2, 0.26, 0.46), Color(0.03, 0.06, 0.18), -46.0],
-	[0.93, Color(0.45, 0.6, 1.0), 0.6, Color(0.34, 0.46, 0.95), Color(0.2, 0.26, 0.46), Color(0.03, 0.06, 0.18), -46.0],
-	[1.0, Color(1.0, 0.82, 0.62), 1.05, Color(0.66, 0.66, 0.86), Color(0.95, 0.78, 0.66), Color(0.24, 0.42, 0.72), -24.0],
+	[0.0, Color(1.0, 0.9, 0.8), 1.15, Color(0.64, 0.72, 1.0), Color(1.0, 0.8, 0.74), Color(0.22, 0.52, 0.95), -24.0, 0.7, 0.0],
+	[0.22, Color(0.9, 0.98, 1.0), 1.2, Color(0.5, 0.78, 1.0), Color(0.66, 0.88, 1.0), Color(0.06, 0.4, 0.95), -52.0, 0.7, 0.0],
+	[0.5, Color(0.95, 0.96, 0.94), 1.2, Color(0.54, 0.76, 1.0), Color(0.72, 0.88, 1.0), Color(0.09, 0.4, 0.9), -40.0, 0.7, 0.0],
+	[0.66, Color(1.0, 0.76, 0.86), 1.1, Color(0.5, 0.66, 1.0), Color(1.0, 0.56, 0.42), Color(0.3, 0.3, 0.82), -18.0, 1.1, 0.0],
+	[0.72, Color(0.76, 0.66, 1.0), 0.95, Color(0.48, 0.6, 1.0), Color(0.9, 0.44, 0.68), Color(0.16, 0.18, 0.62), -28.0, 1.05, 0.35],
+	[0.78, Color(0.42, 0.68, 1.0), 0.85, Color(0.24, 0.56, 1.0), Color(0.2, 0.42, 0.8), Color(0.03, 0.08, 0.34), -46.0, 1.15, 1.0],
+	[0.93, Color(0.42, 0.68, 1.0), 0.85, Color(0.24, 0.56, 1.0), Color(0.2, 0.42, 0.8), Color(0.03, 0.08, 0.34), -46.0, 1.15, 1.0],
+	[0.965, Color(0.92, 0.72, 0.9), 0.95, Color(0.52, 0.62, 1.0), Color(0.92, 0.56, 0.72), Color(0.18, 0.28, 0.72), -30.0, 0.95, 0.35],
+	[1.0, Color(1.0, 0.9, 0.8), 1.15, Color(0.64, 0.72, 1.0), Color(1.0, 0.8, 0.74), Color(0.22, 0.52, 0.95), -24.0, 0.7, 0.0],
 ]
 
 var time: float = 0.2 * DAY_LENGTH
@@ -42,8 +46,9 @@ func apply() -> void:
 	sun.light_energy = lerpf(a[2], b[2], f) * boost
 	sun.rotation_degrees.x = lerpf(a[6], b[6], f)
 	env.ambient_light_color = (a[3] as Color).lerp(b[3], f)
+	env.ambient_light_energy = lerpf(a[7], b[7], f)
 	var horizon: Color = (a[4] as Color).lerp(b[4], f)
 	env.fog_light_color = horizon
 	sky_material.set_shader_parameter("horizon", horizon)
 	sky_material.set_shader_parameter("zenith", (a[5] as Color).lerp(b[5], f))
-	sky_material.set_shader_parameter("night", clampf((-(a[2] as float) + 1.0) * (1.0 - f) * 2.5 + (-(b[2] as float) + 1.0) * f * 2.5, 0.0, 1.0))
+	sky_material.set_shader_parameter("night", lerpf(a[8], b[8], f))

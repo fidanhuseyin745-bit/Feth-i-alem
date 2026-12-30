@@ -197,8 +197,11 @@ func _page_pause() -> void:
 			world.call("apply_graphics_preset", (PerfGuard.preset + 1) % 3)
 			_render())
 		_text(["Eski telefonlar için: gölgesiz, az ot.", "Önerilen: gölgeli ve pürüzsüz kenarlar.", "Güçlü telefonlar için: en net görüntü, uzak görüş, parıltı."][PerfGuard.preset], 13)
-		_button("Ses: Kapalı" if Sfx.muted else "Ses: Açık", func() -> void:
-			Sfx.toggle_mute()
+		_button("Müzik: Açık" if Sfx.music_enabled else "Müzik: Kapalı", func() -> void:
+			Sfx.toggle_music()
+			_render())
+		_button("Ses efektleri: Açık" if Sfx.sfx_enabled else "Ses efektleri: Kapalı", func() -> void:
+			Sfx.toggle_sfx()
 			_render())
 		_button("Ana Ekran", open.bind("baslik"))
 	_button("Oyuna Dön", close, null, Color(0.20, 0.42, 0.34, 0.95))

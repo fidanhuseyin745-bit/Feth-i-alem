@@ -15,6 +15,17 @@ func build(world: Node, id: String, at: Vector2) -> void:
 	_put(world, "degirmen", at + Vector2(19, -4), 6.5, -1.2)
 	_put(world, "kuyu", at + Vector2(-5, 5), 2.8, 0.0)
 
+	# Meydan eşyaları (araba, saman, odun, çiçek tarhı, sıra, çit): tek çizim
+	var base: Vector3 = _on_ground(world, at)
+	Build.prop(self, "koy_esya", base)
+	for box: Array in [
+		[Vector2(-20.5, 3.5), Vector3(2.4, 1.3, 1.6), 1.1], [Vector2(5.0, -20.0), Vector3(2.4, 1.3, 1.6), -0.25],
+		[Vector2(-9.5, -9.0), Vector3(1.2, 0.9, 1.5), 0.4], [Vector2(18.0, -13.0), Vector3(1.2, 0.9, 1.5), -0.7],
+		[Vector2(21.2, 11.4), Vector3(1.2, 1.0, 2.2), 0.0],
+	]:
+		var p: Vector2 = box[0]
+		Build.blocker(self, base + Vector3(p.x, 0.0, p.y), box[1], box[2])
+
 	var stall := Stall.new()
 	stall.village = id
 	stall.position = _on_ground(world, at + Vector2(-10, 5))

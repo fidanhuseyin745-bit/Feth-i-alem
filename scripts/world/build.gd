@@ -3,13 +3,52 @@ extends RefCounted
 ## Bina yerleştirme yardımcıları: modeli tabanı yerde ve ortalanmış koyar, çarpışma ekler.
 
 const SEE: float = 230.0
+const DUNYA: String = "res://assets/dunya/%s.glb"
+
+# Bütün yapılar ve eşyalar tek malzemeyi paylaşır: köşe rengi (pişmiş gölge dahil) + tek desen örneği
+const SHADER: String = """
+shader_type spatial;
+render_mode diffuse_lambert_wrap, specular_disabled;
+
+uniform sampler2D pattern : filter_linear_mipmap_anisotropic, repeat_enable;
+
+varying flat int kind;
+
+void vertex() {
+	kind = int(UV2.x + 0.5);
+}
+
+void fragment() {
+	// 0 taş, 1 ahşap, 2 kiremit, 3 sıva, 4 düz
+	vec4 t = texture(pattern, UV);
+	float d = kind < 4 ? t[kind] : 0.5;
+	ALBEDO = COLOR.rgb * max(0.0, 1.0 + (d - 0.5) * 1.35);
+	ROUGHNESS = 1.0;
+}
+"""
+
+static var _shared: ShaderMaterial
+
+
+static func material() -> ShaderMaterial:
+	if _shared == null:
+		var shader := Shader.new()
+		shader.code = SHADER
+		_shared = ShaderMaterial.new()
+		_shared.shader = shader
+		_shared.set_shader_parameter("pattern", load("res://assets/dunya/yapi.res"))
+	return _shared
 
 
 static func model(name: String) -> Node3D:
-	var inst: Node3D = (load("res://assets/kk/%s.glb" % name) as PackedScene).instantiate()
+	var own: bool = ResourceLoader.exists(DUNYA % name)
+	var inst: Node3D = (load(DUNYA % name if own else "res://assets/kk/%s.glb" % name) as PackedScene).instantiate()
 	for node: Node in inst.find_children("*", "MeshInstance3D", true, false):
 		var mesh: Mesh = (node as MeshInstance3D).mesh
 		for i: int in range(mesh.get_surface_count()):
+			if own:
+				mesh.surface_set_material(i, material())
+				continue
 			var mat := mesh.surface_get_material(i) as BaseMaterial3D
 			if mat != null:
 				mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
@@ -38,6 +77,26 @@ static func place(parent: Node3D, name: String, at: Vector3, scale_f: float, yaw
 	if solid:
 		solid_box(holder, Vector3(box.size.x, box.size.y, box.size.z) * scale_f * 0.85)
 	return holder
+
+
+# Köşesi (0,0,0) olan hazır düzen: ortalamadan, olduğu gibi konur
+static func prop(parent: Node3D, name: String, at: Vector3, yaw: float = 0.0, see: float = 120.0) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh_of(name)
+	node.position = at
+	node.rotation.y = yaw
+	node.visibility_range_end = see
+	parent.add_child(node)
+	return node
+
+
+# Eşyanın içinden yürünmesin: yerel konum ve boyutla kutu çarpışması
+static func blocker(parent: Node3D, at: Vector3, size: Vector3, yaw: float = 0.0) -> void:
+	var holder := Node3D.new()
+	holder.position = at
+	holder.rotation.y = yaw
+	parent.add_child(holder)
+	solid_box(holder, size)
 
 
 static func solid_box(parent: Node3D, size: Vector3) -> void:

@@ -119,15 +119,15 @@ def recolor(rgb, nz, house):
     red = (h < 0.025 or h > 0.93) and s > 0.45
     if s < 0.24 and v > 0.3:
         if house and v > 0.72:
-            return PLASTER, (min(1, v * 0.97), v * 0.90, v * 0.76)
-        return STONE, (v * 0.80, v * 0.76, v * 0.70)
+            return PLASTER, (min(1, v * 1.08), min(1, v * 1.01), v * 0.87)
+        return STONE, (min(1, v * 1.02), v * 0.97, v * 0.89)
     if blue or red:
-        c = colorsys.hsv_to_rgb(h, min(1, s * 1.1), v * 0.86)
+        c = colorsys.hsv_to_rgb(h, min(1, s * 1.05), min(1, v * 1.05))
         return (TILE if 0.12 < nz < 0.96 else PLAIN), c
     if 0.025 <= h < 0.14 and s > 0.22:
         if v > 0.88 and s < 0.42:
-            return PLASTER, (v * 0.95, v * 0.87, v * 0.72)
-        return WOOD, colorsys.hsv_to_rgb(h * 0.93, min(1, s * 1.08), v * 0.70)
+            return PLASTER, (min(1, v * 1.05), v * 0.97, v * 0.81)
+        return WOOD, colorsys.hsv_to_rgb(h * 0.93, min(1, s * 1.05), v * 0.88)
     return PLAIN, (rgb[0] * 0.9, rgb[1] * 0.9, rgb[2] * 0.9)
 
 
@@ -171,7 +171,7 @@ def bake_model(name, scale, house=False, force=None):
         classes.append(cls)
         for li, c in zip(poly.loop_indices, raw):
             colors[li] = lin(recolor(c, poly.normal.z, house)[1] if force is None else c)
-    finish(obj, name, scale, colors, classes, 0.5 if force == STONE else 0.72)
+    finish(obj, name, scale, colors, classes, 0.4 if force == STONE else 0.55)
 
 
 # ---------------------------------------------------------------- yeni eşyalar
@@ -253,7 +253,7 @@ class Kit:
         for i in range(5):
             self.face([o, ring[i], ring[(i + 1) % 5]], color, PLAIN)
 
-    def export(self, name, strength=0.7):
+    def export(self, name, strength=0.55):
         reset()
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(self.verts, [], self.faces)
@@ -487,6 +487,20 @@ def kapi():
     k.export("kapi")
 
 
+def tarla():
+    """Sürülmüş tarla: alçak taban ve dört toprak sırtı."""
+    k = Kit()
+    k.box((0, 0.05, 0), (3.2, 0.1, 3.2), (0.36, 0.24, 0.15), PLASTER)
+    for i in range(4):
+        x = -1.15 + i * 0.77
+        a, b, c = (x - 0.3, 0.1), (x, 0.22), (x + 0.3, 0.1)
+        for p, q in ((a, b), (b, c)):
+            k.face([(p[0], p[1], 1.5), (q[0], q[1], 1.5), (q[0], q[1], -1.5), (p[0], p[1], -1.5)], (0.52, 0.36, 0.22), PLASTER)
+        for z, order in ((1.5, (a, c, b)), (-1.5, (a, b, c))):
+            k.face([(p[0], p[1], z) for p in order], (0.44, 0.3, 0.19), PLASTER)
+    k.export("tarla", 0.4)
+
+
 for args in (("kale", 4.0), ("kale_al", 4.2), ("kule", 4.6), ("kule_gok", 4.6), ("sur", 3.4), ("kuyu", 2.8),
              ("cit", 1.9), ("fici", 4.0), ("sandik", 4.0), ("cuval", 7.0), ("hazine", 4.0)):
     bake_model(*args)
@@ -494,6 +508,6 @@ for args in (("ev_a", 5.5), ("ev_b", 5.0), ("degirmen", 6.5), ("pazar", 3.0)):
     bake_model(*args, house=True)
 bake_model("kaya", 5.0, force=STONE)
 bake_model("kaya_sutun", 1.0, force=STONE)
-for make in (cicek, tas_ot, yol_tasi, koy_esya, kale_avlu, kapi):
+for make in (tarla, cicek, tas_ot, yol_tasi, koy_esya, kale_avlu, kapi):
     make()
 print("BITTI")

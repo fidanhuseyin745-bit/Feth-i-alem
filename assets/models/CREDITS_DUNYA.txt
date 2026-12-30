@@ -1,0 +1,12 @@
+Dünya grafikleri (assets/dunya/)
+
+- zemin.res, yapi.res: bu proje için assets/dunya/kaynak/dokular.py ile üretildi (döşenebilir desenler).
+- kale, kale_al, kule, kule_gok, sur, kuyu, cit, fici, sandik, cuval, hazine, ev_a, ev_b, degirmen, pazar, kaya:
+  KayKit Medieval Hexagon Pack 1.0 (Kay Lousberg, www.kaylousberg.com), CC0. assets/kk/ modellerinden
+  kaynak/modeller.py ile yeniden renklendirildi, ortam gölgesi köşelere pişirildi, desen UV'leri eklendi.
+- kaya_sutun, cicek, tas_ot, yol_tasi, koy_esya, kale_avlu, kapi, tarla: bu proje için Blender'da üretildi.
+
+Yeniden üretmek (depo kökünde):
+  blender -b -P assets/dunya/kaynak/modeller.py -- $PWD
+  python3 assets/dunya/kaynak/dokular.py /tmp/doku
+  godot --headless --path . -s res://assets/dunya/kaynak/paketle.gd -- /tmp/doku

@@ -3,7 +3,6 @@ extends Node3D
 ## Tek tarla: ek, büyümesini bekle, biç.
 
 const Build = preload("res://scripts/world/build.gd")
-const SIDE: float = 3.2
 
 var id: String
 var reach: float = 2.6
@@ -14,14 +13,7 @@ var _tick: float = 0.0
 
 func _ready() -> void:
 	add_to_group("interactables")
-	var soil := BoxMesh.new()
-	soil.size = Vector3(SIDE, 0.14, SIDE)
-	var bed := MeshInstance3D.new()
-	bed.mesh = soil
-	bed.material_override = Build.flat_material(Color(0.33, 0.21, 0.12))
-	bed.position.y = 0.05
-	bed.visibility_range_end = 120.0
-	add_child(bed)
+	Build.prop(self, "tarla", Vector3.ZERO)
 	var stalk := CylinderMesh.new()
 	stalk.top_radius = 0.19
 	stalk.bottom_radius = 0.04

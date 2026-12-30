@@ -60,6 +60,9 @@ var _near_trees: Array[MultiMeshInstance3D] = []
 var _far_trees: Array[MultiMeshInstance3D] = []
 var _rocks: Array[MultiMeshInstance3D] = []
 var _grass: GrassField
+var _decor: Array[MultiMeshInstance3D] = []
+var _terrain_material: ShaderMaterial
+var _water_material: ShaderMaterial
 var _leaf_materials: Array[ShaderMaterial] = []
 var _leaf_shader: Shader
 var _heights := PackedFloat32Array()
@@ -257,17 +260,13 @@ func get_terrain_height(x: float, z: float) -> float:
 func _get_terrain_color(x: float, z: float, h: float) -> Color:
 	var n: float = _color_noise.get_noise_2d(x, z)
 	var fine: float = _color_noise.get_noise_2d(x * 4.0 + 90.0, z * 4.0)
-	# Bozkır: yeşilden saman sarısına yumuşak geçiş
-	var col := Color(0.36, 0.47, 0.20).lerp(Color(0.55, 0.57, 0.27), clampf(n * 1.6 + 0.4, 0.0, 1.0))
-	col = col.lerp(Color(0.36, 0.52, 0.24), clampf((x - 75.0) / 45.0, 0.0, 1.0))
+	# Bozkır: canlı yeşilden açık yeşile yumuşak geçiş (doğu ormanı daha koyu)
+	var col := Color(0.27, 0.52, 0.22).lerp(Color(0.48, 0.64, 0.24), clampf(n * 1.6 + 0.4, 0.0, 1.0))
+	col = col.lerp(Color(0.22, 0.52, 0.28), clampf((x - 75.0) / 45.0, 0.0, 1.0))
 	var canyon: float = clampf((85.0 - Vector2(x + 195.0, z + 12.0).length()) / 35.0, 0.0, 1.0)
 	col = col.lerp(Color(0.70, 0.43, 0.27), canyon)
 	col = col.lerp(Color(0.48, 0.45, 0.42), clampf((h - 9.0) / 6.0, 0.0, 1.0))
 	col = col.lerp(Color(0.92, 0.93, 0.96), clampf((h - 18.0) / 5.0, 0.0, 1.0))
-	if is_river_zone(x, z):
-		col = col.lerp(Color(0.72, 0.63, 0.43), clampf((0.4 - h) / 1.2, 0.0, 1.0))
-	var road: float = 1.0 - clampf((get_road_distance(x, z) - 2.5) / 3.5, 0.0, 1.0)
-	col = col.lerp(Color(0.55, 0.47, 0.34), road * 0.8)
 	return col * (1.0 + fine * 0.13)
 
 
@@ -302,6 +301,7 @@ func build_world() -> void:
 	_build_south_river_and_crossings()
 	_build_chunked_multimeshes()
 	_build_grass()
+	_build_decor()
 	_build_waypoint_beacon()
 	apply_graphics_preset(_current_preset)
 
@@ -352,25 +352,78 @@ func _make_terrain_shader_material() -> ShaderMaterial:
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 
-uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
+// R çim, G toprak, B kaya, A kaldırım
+uniform sampler2D ground_tex : filter_linear_mipmap_anisotropic, repeat_enable;
+// R yol, G kum, B kaldırım, A kayalık
+uniform sampler2D splat_tex : filter_linear, repeat_disable;
 
-varying vec2 ground_uv;
+varying vec3 at;
+varying float slope;
 
 void vertex() {
-	ground_uv = VERTEX.xz * 0.11;
+	at = VERTEX;
+	slope = 1.0 - NORMAL.y;
+}
+
+vec3 lin(vec3 c) {
+	return pow(c, vec3(2.2));
 }
 
 void fragment() {
-	// Renk köşelerden gelir; doku yalnızca ince ayrıntı ekler (tek örnekleme, mobilde ucuz)
-	float detail = dot(texture(detail_tex, ground_uv).rgb, vec3(0.333));
-	ALBEDO = pow(COLOR.rgb, vec3(2.2)) * (0.72 + detail * 1.1);
+	vec4 s = texture(splat_tex, (at.xz + 320.0) / 640.0);
+	vec4 t = texture(ground_tex, at.xz * 0.21);
+	vec4 big = texture(ground_tex, at.xz * 0.027 + vec2(0.37, 0.11));
+	vec3 base = lin(COLOR.rgb);
+	// Katman sınırları desenle kırılır: düz boyanmış gibi durmaz
+	float ragged = (t.g - 0.5) * 0.35 + (big.g - 0.5) * 0.6;
+
+	vec3 col = base * (0.5 + t.r) * (0.78 + big.r * 0.44);
+
+	float sand = smoothstep(0.3, 0.7, s.g + ragged);
+	col = mix(col, lin(vec3(0.88, 0.77, 0.52)) * (0.7 + t.g * 0.6), sand);
+
+	float rock = smoothstep(0.35, 0.65, max(s.a, smoothstep(0.07, 0.2, slope)) + (t.b - 0.5) * 0.3 + ragged);
+	col = mix(col, mix(lin(vec3(0.6, 0.55, 0.5)), base, 0.45) * (0.3 + t.b * 1.4), rock);
+
+	float path = smoothstep(0.34, 0.66, s.r + ragged);
+	// Yol kenarında koyu çim şeridi
+	col *= 1.0 - 0.22 * smoothstep(0.05, 0.4, s.r + ragged) * (1.0 - path);
+	col = mix(col, lin(vec3(0.70, 0.58, 0.41)) * (0.42 + t.g * 1.16), path);
+
+	float stone = smoothstep(0.35, 0.65, s.b + ragged);
+	col = mix(col, lin(vec3(0.66, 0.6, 0.52)) * (0.25 + t.a * 1.5), stone);
+
+	ALBEDO = col;
 	ROUGHNESS = 1.0;
 }
 """
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
-	mat.set_shader_parameter("detail_tex", load("res://assets/textures/grass_color.jpg"))
+	mat.set_shader_parameter("ground_tex", load("res://assets/dunya/zemin.res"))
 	return mat
+
+
+# Zemin katman haritasının tek noktası: yol, kum, kaldırım, kayalık
+func _splat(x: float, z: float, h: float) -> Color:
+	var wobble: float = _color_noise.get_noise_2d(x * 5.0, z * 5.0) * 2.2
+	var road: float = clampf((4.6 - get_road_distance(x, z) - wobble) / 3.0, 0.0, 1.0)
+	var sand: float = 0.0
+	if is_river_zone(x, z):
+		sand = clampf((0.1 - h) / 0.9, 0.0, 1.0)
+	var paved: float = 0.0
+	var p := Vector2(x, z)
+	for village: Array in VILLAGE_SITES:
+		# Köy meydanı: ortada kaldırım, çevresi ezilmiş toprak
+		var d: float = p.distance_to(village[1]) + wobble * 2.0
+		paved = maxf(paved, clampf((9.0 - d) / 4.0, 0.0, 1.0))
+		road = maxf(road, clampf((17.0 - d) / 9.0, 0.0, 1.0) * 0.72)
+	for site: Array in CASTLE_SITES:
+		var d: float = p.distance_to(site[1])
+		var inner: float = float(site[2])
+		paved = maxf(paved, clampf((inner * 0.55 - d - wobble * 2.0) / 4.0, 0.0, 1.0))
+		road = maxf(road, clampf((inner + 1.0 - d) / 4.0, 0.0, 1.0) * 0.7)
+	var rocky: float = clampf((48.0 - Vector2(x + 188.0, z + 12.0).length()) / 20.0, 0.0, 1.0) * clampf(0.5 + wobble * 0.45, 0.0, 1.0)
+	return Color(road, sand, paved, rocky)
 
 
 func _make_water_shader_material() -> ShaderMaterial:
@@ -378,6 +431,8 @@ func _make_water_shader_material() -> ShaderMaterial:
 	shader.code = """
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled, blend_mix;
+
+uniform sampler2D height_tex : filter_linear, repeat_disable;
 
 varying vec3 world_pos;
 
@@ -393,8 +448,13 @@ void fragment() {
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	vec3 deep = mix(vec3(0.02, 0.13, 0.2), vec3(0.04, 0.27, 0.33), clamp(w * 0.2 * near + 0.5, 0.0, 1.0));
 	float glint = smoothstep(1.9, 2.5, w) * near;
-	ALBEDO = mix(deep, vec3(0.42, 0.58, 0.72), fres * 0.8) + vec3(glint * 0.35);
-	ALPHA = 0.9;
+	// Kıyıya yaklaştıkça turkuaz sığlık ve dalgalı köpük çizgisi
+	float depth = -1.6 - texture(height_tex, (p + 320.0) / 640.0).r;
+	deep = mix(vec3(0.13, 0.52, 0.5), deep, smoothstep(0.0, 1.8, depth));
+	float foam = 1.0 - smoothstep(0.1, 0.34, depth + 0.07 * w);
+	foam = max(foam, smoothstep(0.85, 0.97, sin(depth * 11.0 + t * 1.6 + w * 0.6)) * (1.0 - smoothstep(0.3, 0.9, depth)));
+	ALBEDO = mix(mix(deep, vec3(0.42, 0.58, 0.72), fres * 0.8) + vec3(glint * 0.35), vec3(0.85, 0.93, 0.95), foam);
+	ALPHA = mix(0.55, 0.92, smoothstep(0.0, 1.0, depth) + foam);
 	ROUGHNESS = 0.4;
 }
 """
@@ -537,7 +597,7 @@ func _build_terrain() -> void:
 	var body := StaticBody3D.new()
 	body.name = "BozkirArazi"
 	_world_root.add_child(body)
-	var mat := _make_terrain_shader_material()
+	_terrain_material = _make_terrain_shader_material()
 	var faces := PackedVector3Array()
 	var per_chunk: int = GRID_RES / TERRAIN_CHUNKS
 	# Parçalara böl: kameranın görmediği parça hiç çizilmez
@@ -557,7 +617,7 @@ func _build_terrain() -> void:
 			var mi := MeshInstance3D.new()
 			mi.mesh = st.commit()
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.material_override = mat
+			mi.material_override = _terrain_material
 			body.add_child(mi)
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(faces)
@@ -637,21 +697,7 @@ func _normalize_glb_to_height(root: Node3D, target_height: float) -> void:
 
 
 func _prop(model: String) -> Node3D:
-	var inst: Node3D = (load("res://assets/kk/%s.glb" % model) as PackedScene).instantiate()
-	_soften(inst)
-	return inst
-
-
-func _soften(node: Node) -> void:
-	if node is MeshInstance3D:
-		var mesh: Mesh = (node as MeshInstance3D).mesh
-		for i: int in range(mesh.get_surface_count()):
-			var mat := mesh.surface_get_material(i) as BaseMaterial3D
-			if mat != null:
-				mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-				mat.roughness = 1.0
-	for child: Node in node.get_children():
-		_soften(child)
+	return Build.model(model)
 
 
 func _place_prop(parent: Node3D, model: String, x: float, z: float, scale_f: float, yaw: float = 0.0) -> void:
@@ -795,7 +841,8 @@ func _build_south_river_and_crossings() -> void:
 	w.mesh = wm
 	w.position = Vector3(0.0, -1.6, 158.0)
 	w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	w.material_override = _make_water_shader_material()
+	_water_material = _make_water_shader_material()
+	w.material_override = _water_material
 	river.add_child(w)
 
 	# Ana köprü (Akça Oba yolu)
@@ -833,7 +880,10 @@ func _build_south_river_and_crossings() -> void:
 		planks.set_instance_transform(i, parts[i])
 	var deck := MultiMeshInstance3D.new()
 	deck.multimesh = planks
-	deck.material_override = _get_mat("plank", Color(0.42, 0.29, 0.18))
+	var plank := _get_mat("plank", Color(0.95, 0.82, 0.66), Color(0, 0, 0), 0.0, "res://assets/textures/wood_color.jpg")
+	plank.uv1_triplanar = true
+	plank.uv1_scale = Vector3.ONE * 0.45
+	deck.material_override = plank
 	bridge.add_child(deck)
 	river.add_child(bridge)
 	_world_root.add_child(river)
@@ -967,6 +1017,7 @@ func _build_grass() -> void:
 	var size: int = 320
 	var height_img := Image.create_empty(size, size, false, Image.FORMAT_RGBAH)
 	var color_img := Image.create_empty(size, size, false, Image.FORMAT_RGB8)
+	var splat_img := Image.create_empty(size, size, false, Image.FORMAT_RGBA8)
 	var texel: float = WORLD_SIZE / float(size)
 	for py: int in range(size):
 		for px: int in range(size):
@@ -995,13 +1046,86 @@ func _build_grass() -> void:
 			for site: Array in CASTLE_SITES:
 				if Vector2(x, z).distance_to(site[1]) < float(site[2]) + 2.0:
 					mask *= 0.3
+			var splat: Color = _splat(x, z, h)
+			splat_img.set_pixel(px, py, splat)
+			mask *= 1.0 - maxf(splat.g, splat.b)
 			height_img.set_pixel(px, py, Color(h, mask, 0.0, 1.0))
 			color_img.set_pixel(px, py, _ground_colors[i0])
+	var height_tex := ImageTexture.create_from_image(height_img)
+	_terrain_material.set_shader_parameter("splat_tex", ImageTexture.create_from_image(splat_img))
+	_water_material.set_shader_parameter("height_tex", height_tex)
 	var tuft: Mesh = _mesh_of("ot")
 	_grass = GrassField.new()
 	_grass.name = "OtAlani"
 	_world_root.add_child(_grass)
-	_grass.setup(tuft, ImageTexture.create_from_image(height_img), ImageTexture.create_from_image(color_img))
+	_grass.setup(tuft, height_tex, ImageTexture.create_from_image(color_img))
+
+
+# Boş düzlükleri kıran süsler: çiçek öbeği, taş-yaprak kümesi, yol kenarı fener taşları
+func _build_decor() -> void:
+	_decor.clear()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var cell: float = 80.0
+	var posts: Dictionary = {}
+	var side: float = 1.0
+	for seg: Array in ROAD_SEGMENTS:
+		var a: Vector2 = seg[0]
+		var b: Vector2 = seg[1]
+		var dir: Vector2 = (b - a).normalized()
+		var d: float = 28.0
+		while d < a.distance_to(b) - 20.0:
+			side = -side
+			var p: Vector2 = a + dir * d + Vector2(-dir.y, dir.x) * side * 4.6
+			d += 26.0
+			if not _clear_decor(p, 3.5) or is_river_zone(p.x, p.y):
+				continue
+			var key := Vector2i(floori((p.x + 240.0) / cell), floori((p.y + 240.0) / cell))
+			if not posts.has(key):
+				posts[key] = [] as Array[Transform3D]
+			var yaw: float = atan2(dir.x, dir.y) + (PI if side > 0.0 else 0.0)
+			(posts[key] as Array[Transform3D]).append(Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, get_terrain_height(p.x, p.y) - 0.05, p.y)))
+	var cells: int = int(480.0 / cell)
+	for cz: int in range(cells):
+		for cx: int in range(cells):
+			var o := Vector2(-240.0 + cx * cell, -240.0 + cz * cell)
+			var c := Vector3(o.x + cell * 0.5, 0.0, o.y + cell * 0.5)
+			# [model, küme sayısı, kümedeki adet, en küçük, en büyük]
+			for entry: Array in [["cicek", 13, 4, 1.0, 1.6], ["tas_ot", 11, 1, 0.8, 1.6]]:
+				var items: Array[Transform3D] = []
+				for i: int in range(entry[1]):
+					var seed_at: Vector2 = o + Vector2(rng.randf(), rng.randf()) * cell
+					for j: int in range(entry[2]):
+						var p: Vector2 = seed_at + Vector2(rng.randf_range(-2.5, 2.5), rng.randf_range(-2.5, 2.5))
+						var k: float = rng.randf_range(entry[3], entry[4])
+						var yaw: float = rng.randf() * TAU
+						if _clear_decor(p, 5.0):
+							items.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * k), Vector3(p.x, get_terrain_height(p.x, p.y) - 0.04, p.y)))
+				# Karışık sıra: kalite düşünce seyreltme eşit dağılsın
+				for i: int in range(items.size() - 1, 0, -1):
+					var j: int = rng.randi_range(0, i)
+					var keep: Transform3D = items[i]
+					items[i] = items[j]
+					items[j] = keep
+				_add_multimesh(Build.mesh_of(entry[0]), items, c, _decor)
+			var key := Vector2i(cx, cz)
+			if posts.has(key):
+				_add_multimesh(Build.mesh_of("yol_tasi"), posts[key], c, _decor)
+
+
+func _clear_decor(p: Vector2, road: float) -> bool:
+	if get_road_distance(p.x, p.y) < road - 0.6 or get_terrain_height(p.x, p.y) < -0.7:
+		return false
+	for village: Array in VILLAGE_SITES:
+		if p.distance_to(village[1]) < 27.0:
+			return false
+	for site: Array in CASTLE_SITES:
+		if p.distance_to(site[1]) < float(site[2]) + 3.0:
+			return false
+	for spot: Vector2 in CHEST_SPOTS:
+		if p.distance_to(spot) < 2.5:
+			return false
+	return p.distance_to(Vector2(0.0, -165.0)) > 6.0
 
 
 func _build_waypoint_beacon() -> void:
@@ -1052,6 +1176,13 @@ func apply_quality(q: Dictionary) -> void:
 	for r: MultiMeshInstance3D in _rocks:
 		if is_instance_valid(r):
 			r.visibility_range_end = minf(far_end, 150.0)
+	# Süsler: görüş ve yoğunluk kalite ayarını izler
+	var dense: float = clampf(float(q["tufts"]) / 3200.0, 0.2, 1.0)
+	for d: MultiMeshInstance3D in _decor:
+		if is_instance_valid(d):
+			d.visibility_range_end = 45.0 + near_end * 0.9
+			var post: bool = d.multimesh.mesh == Build.mesh_of("yol_tasi")
+			d.multimesh.visible_instance_count = -1 if post else int(d.multimesh.instance_count * dense)
 	if _grass != null:
 		if not is_equal_approx(_grass.area, q["grass_area"]):
 			_grass.set_area(q["grass_area"])
@@ -1065,7 +1196,7 @@ func apply_quality(q: Dictionary) -> void:
 			_day.boost = 1.0 if _sun.shadow_enabled else 1.4
 			_day.apply()
 	if _env != null:
-		_env.fog_density = clampf(0.42 / far_end, 0.0018, 0.005)
+		_env.fog_density = clampf(0.34 / far_end, 0.0014, 0.0042)
 		# Parıltı yalnız Güzel ayarında
 		_env.glow_enabled = q["msaa"]
 		_env.glow_intensity = 0.5

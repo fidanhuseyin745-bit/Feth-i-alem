@@ -49,6 +49,19 @@ func build(world: Node, at: Vector2, size: float, friendly: bool) -> void:
 	# İç kale, kapının karşısında
 	var back: Vector2 = at - to_home * (size - 6.5)
 	_owned.append(Build.place(self, "kale_al", Vector3(back.x, _ground(world, back), back.y), 4.2, atan2(to_home.x, to_home.y)))
+	# Sur içi ve kapı önü eşyaları
+	var yaw: float = atan2(to_home.x, to_home.y)
+	var yard := Node3D.new()
+	yard.position = Vector3(at.x, _ground(world, at), at.y)
+	yard.rotation.y = yaw
+	add_child(yard)
+	Build.prop(yard, "kale_avlu", Vector3.ZERO)
+	Build.blocker(yard, Vector3(-11.0, 0.0, 4.0), Vector3(2.4, 1.8, 3.0), 1.3)
+	Build.blocker(yard, Vector3(-11.5, 0.0, -3.0), Vector3(2.4, 1.8, 3.0), 1.9)
+	Build.blocker(yard, Vector3(9.0, 0.0, -9.0), Vector3(2.2, 1.2, 1.4), 2.3)
+	Build.prop(self, "kapi", gate, yaw)
+	for side: float in [-3.1, 3.1]:
+		Build.blocker(self, gate + Basis(Vector3.UP, yaw) * Vector3(side, 0.0, 1.8), Vector3(0.9, 2.0, 0.9), yaw)
 	if friendly:
 		set_friendly()
 

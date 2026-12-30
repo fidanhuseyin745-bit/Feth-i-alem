@@ -371,6 +371,8 @@ func _create_action_button(label_text: String, bg_color: Color) -> Button:
 
 
 func _connect_player_signals() -> void:
+	if _game_data != null:
+		_game_data.connect("gold_earned", _on_gold_earned)
 	if _player == null:
 		return
 	_player.connect("stats_changed", _on_player_stats_changed)
@@ -378,6 +380,10 @@ func _connect_player_signals() -> void:
 	_player.connect("notice", show_message)
 	_player.connect("burst_started", _on_burst)
 	Progress.toast.connect(show_message)
+
+
+func _on_gold_earned(amount: int, total: int) -> void:
+	show_message("+%d altın  (Toplam: %d)" % [amount, total])
 
 
 func _refresh_initial_bars() -> void:

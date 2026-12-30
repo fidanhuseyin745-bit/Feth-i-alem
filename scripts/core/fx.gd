@@ -13,13 +13,13 @@ static func _glow(color: Color) -> StandardMaterial3D:
 
 static func damage_number(parent: Node, at: Vector3, amount: int) -> void:
 	var label := Label3D.new()
-	label.text = str(amount)
+	label.text = "-%d" % amount
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.font_size = 56 if amount >= 35 else 44
 	label.outline_size = 12
 	label.pixel_size = 0.011
-	label.modulate = Color(1.0, 0.82, 0.25) if amount >= 35 else Color(1.0, 0.97, 0.9)
+	label.modulate = Color(1.0, 0.82, 0.25) if amount >= 35 else Color(1.0, 0.48, 0.38)
 	parent.add_child(label)
 	label.global_position = at + Vector3(randf_range(-0.4, 0.4), 0.0, 0.0)
 	var tween := label.create_tween()

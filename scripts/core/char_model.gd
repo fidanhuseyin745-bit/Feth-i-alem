@@ -19,6 +19,7 @@ var skeleton: Skeleton3D
 var _locomotion: String = "Idle"
 var _action_time: float = 0.0
 var _flash_material: StandardMaterial3D
+var _flash_time: float = 0.0
 var _lined: Array[int] = []
 
 
@@ -137,19 +138,21 @@ func release() -> void:
 	anim.play(_locomotion, 0.15)
 
 
-func flash() -> void:
+func flash(color: Color = Color(1.0, 0.92, 0.8, 0.65)) -> void:
 	if _flash_material == null:
 		_flash_material = StandardMaterial3D.new()
 		_flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_flash_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_flash_material.albedo_color = Color(1.0, 0.92, 0.8, 0.65)
+	_flash_material.albedo_color = color
+	_flash_time = 0.12
 	mesh_node.material_overlay = _flash_material
-	get_tree().create_timer(0.12).timeout.connect(func() -> void:
-		if is_instance_valid(mesh_node):
-			mesh_node.material_overlay = null)
 
 
 func _process(delta: float) -> void:
+	if _flash_time > 0.0:
+		_flash_time = maxf(0.0, _flash_time - delta)
+		if _flash_time == 0.0 and is_instance_valid(mesh_node):
+			mesh_node.material_overlay = null
 	_lod_time -= delta
 	if _lod_time <= 0.0:
 		_lod_time = 0.4

@@ -826,6 +826,7 @@ func take_damage(amount: float, knockback: Vector3 = Vector3.ZERO) -> void:
 		return
 	_since_hit = 0.0
 	health = maxf(0.0, health - amount)
+	_model.flash(Color(1.0, 0.28, 0.2, 0.75))
 	Sfx.play("yara")
 	velocity += knockback
 	add_camera_shake(0.28)

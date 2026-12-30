@@ -22,6 +22,7 @@ enum ResourceType {
 }
 
 signal resource_changed(resource_type: ResourceType, new_value: int, delta: int)
+signal gold_earned(amount: int, total: int)
 signal akkilic_leveled_up(new_level: int, spirit_power: int)
 signal deity_favor_changed(deity: Deity, new_favor: int)
 signal erlik_curse_changed(level: int, is_active: bool)
@@ -166,6 +167,8 @@ func add_resource(resource_type: ResourceType, amount: int) -> int:
 	var actual_delta: int = next_val - current
 	resources[resource_type] = next_val
 	resource_changed.emit(resource_type, next_val, actual_delta)
+	if resource_type == ResourceType.ALTIN and actual_delta > 0:
+		gold_earned.emit(actual_delta, next_val)
 	return next_val
 
 

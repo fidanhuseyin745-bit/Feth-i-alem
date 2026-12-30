@@ -242,7 +242,11 @@ func respawn() -> void:
 
 
 func new_campaign() -> void:
-	DirAccess.remove_absolute(SAVE_PATH)
+	if FileAccess.file_exists(SAVE_PATH):
+		var err: Error = DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+		if err != OK:
+			push_error("Sefer kaydı silinemedi: %s" % error_string(err))
+			return
 	_game_data.call("reset_all")
 	Progress.reset()
 	get_tree().reload_current_scene()
@@ -267,9 +271,19 @@ func load_game() -> void:
 	if not (data is Dictionary):
 		return
 	conquered.clear()
-	for id: Variant in data.get("conquered", []):
-		conquered.append(str(id))
-	sharpen_count = int(data.get("sharpen", 0))
+	var saved_conquered: Variant = data.get("conquered", [])
+	if saved_conquered is Array:
+		for id: Variant in saved_conquered:
+			var saved_id: String = str(id)
+			for camp: Dictionary in CAMPS:
+				if camp["id"] == saved_id and not conquered.has(saved_id):
+					conquered.append(saved_id)
+					break
+	sharpen_count = maxi(0, int(data.get("sharpen", 0)))
 	won = bool(data.get("won", false))
-	_game_data.call("from_dict", data.get("game", {}))
-	Progress.from_dict(data.get("progress", {}))
+	var saved_game: Variant = data.get("game", {})
+	if saved_game is Dictionary:
+		_game_data.call("from_dict", saved_game)
+	var saved_progress: Variant = data.get("progress", {})
+	if saved_progress is Dictionary:
+		Progress.from_dict(saved_progress)

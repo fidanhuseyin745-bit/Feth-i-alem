@@ -156,31 +156,6 @@ func _build_collision_and_visuals() -> void:
 	_model = CharModel.new()
 	_visual_root.add_child(_model)
 	_model.setup(look[0], look[1], look[2])
-	if enemy_type == EnemyType.TEPEGOZ_BOSS:
-		_add_single_eye()
-
-
-# Tepegöz'ün tek gözü, baş kemiğine bağlı
-func _add_single_eye() -> void:
-	var holder := BoneAttachment3D.new()
-	holder.bone_name = "head"
-	_model.skeleton.add_child(holder)
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.13
-	sphere.height = 0.26
-	sphere.radial_segments = 10
-	sphere.rings = 5
-	var white := MeshInstance3D.new()
-	white.mesh = sphere
-	white.position = Vector3(0.0, 0.3, 0.27)
-	white.material_override = _make_material(Color(1.0, 0.95, 0.8), 0.6, 0.0, Color(1.0, 0.85, 0.4), 0.8)
-	holder.add_child(white)
-	var pupil := MeshInstance3D.new()
-	pupil.mesh = sphere
-	pupil.scale = Vector3.ONE * 0.5
-	pupil.position = Vector3(0.0, 0.3, 0.37)
-	pupil.material_override = _make_material(Color(0.8, 0.05, 0.02), 0.4, 0.0, Color(1.0, 0.1, 0.05), 2.0)
-	holder.add_child(pupil)
 
 
 func _size_factor() -> float:

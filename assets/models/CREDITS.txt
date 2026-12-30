@@ -37,3 +37,4 @@ assets/ses/*.wav: bu proje icin sentezlendi.
 assets/anime/*.glb: VRoid Studio ornek modelleri (HairSample_Male, Darkness_Shibu, Vita, Victoria_Rubin, Vivi), lisans CC0
 (dosya icindeki VRM meta: "CC0"), kaynak github.com/madjin/vrm-samples. Sadelestirildi, yeniden renklendirildi,
 KayKit (CC0) animasyon ve silahlariyla birlestirildi.
+assets/anime/{haydut,akinci,komutan,tepegoz}.glb: VRoid CC0 ornek modelleri (HairSample_Male, Sakurada_Fumiriya), KayKit (CC0) silah ve animasyonlari.

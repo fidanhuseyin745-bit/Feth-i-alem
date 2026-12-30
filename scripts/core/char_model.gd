@@ -6,7 +6,7 @@ const LOOPS: Array[String] = ["Idle", "Running_A", "Walking_A", "Blocking"]
 const SOURCE_HEIGHT: float = 2.15
 const Toon = preload("res://scripts/core/toon.gd")
 # VRoid tabanlı anime modellerin kaynak boyları (CC0)
-const ANIME_HEIGHTS: Dictionary = {"mete": 1.807, "umay": 1.65, "asena": 1.713, "satici": 1.737, "ciftci": 1.66}
+const ANIME_HEIGHTS: Dictionary = {"mete": 1.807, "umay": 1.65, "asena": 1.713, "satici": 1.737, "ciftci": 1.66, "haydut": 1.803, "akinci": 1.881, "komutan": 1.881, "tepegoz": 1.803}
 
 # Kıyafet boyaları: her karakter kendi rengiyle ayırt edilir
 const DYES: Dictionary = {"umay": Color(0.66, 0.12, 0.08), "asena": Color(0.12, 0.46, 0.26), "satici": Color(0.12, 0.42, 0.55), "ciftci": Color(0.56, 0.38, 0.18)}

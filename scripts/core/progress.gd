@@ -23,6 +23,11 @@ const QUESTS: Array[Dictionary] = [
 	{"id": "sandik", "text": "5 hazine sandığı aç", "stat": "chest", "goal": 5, "gold": 200},
 	{"id": "avci", "text": "20 düşman devir", "stat": "kill", "goal": 20, "gold": 200},
 	{"id": "usta", "text": "Seviye 5 ol", "stat": "level", "goal": 5, "gold": 250},
+	{"id": "bereketli_toprak", "text": "10 kez hasat yap", "stat": "harvest", "goal": 10, "gold": 180},
+	{"id": "kervan_ustasi", "text": "Pazarda 30 ürün sat", "stat": "sold", "goal": 30, "gold": 240},
+	{"id": "hazine_avi", "text": "10 hazine sandığı aç", "stat": "chest", "goal": 10, "gold": 300},
+	{"id": "bozkir_koruyucusu", "text": "50 düşman devir", "stat": "kill", "goal": 50, "gold": 350},
+	{"id": "bas_savasci", "text": "Seviye 10 ol", "stat": "level", "goal": 10, "gold": 450},
 ]
 const STOCK_MAX: int = 10
 # Ana hikâye: hangi köylüyle, hangi şart sağlanınca konuşulur
@@ -122,12 +127,16 @@ func add_stat(key: String, amount: int = 1) -> void:
 
 func set_stat(key: String, value: int) -> void:
 	stats[key] = value
+	_claim_completed_quests()
+	changed.emit()
+
+
+func _claim_completed_quests() -> void:
 	for q: Dictionary in QUESTS:
-		if q["stat"] == key and value >= int(q["goal"]) and not claimed.has(q["id"]):
+		if int(stats.get(q["stat"], 0)) >= int(q["goal"]) and not claimed.has(q["id"]):
 			claimed.append(q["id"])
 			_gold().call("add_resource", 0, int(q["gold"]))
 			toast.emit("Görev tamam: %s  +%d altın" % [q["text"], q["gold"]])
-	changed.emit()
 
 
 # --- Tarım ---------------------------------------------------------------
@@ -343,4 +352,5 @@ func from_dict(d: Dictionary) -> void:
 			var hero: String = str(key)
 			if weapons.has(hero):
 				weapons[hero] = clampi(int(saved_weapons[key]), 1, 10)
+	_claim_completed_quests()
 	changed.emit()

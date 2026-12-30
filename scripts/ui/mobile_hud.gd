@@ -130,6 +130,11 @@ func release_controls() -> void:
 	_reset_joystick()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		release_controls()
+
+
 func _resolve_references() -> void:
 	if not player_path.is_empty() and has_node(player_path):
 		_player = get_node(player_path)

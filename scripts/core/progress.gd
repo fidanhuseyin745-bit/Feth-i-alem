@@ -141,7 +141,7 @@ func plot_state(id: String) -> Dictionary:
 
 
 func plant(id: String, crop: String) -> bool:
-	if plots.has(id) or not bool(_gold().call("spend_resource", 0, int(CROPS[crop]["seed"]))):
+	if plots.has(id) or not CROPS.has(crop) or not bool(_gold().call("spend_resource", 0, int(CROPS[crop]["seed"]))):
 		return false
 	plots[id] = {"crop": crop, "at": Time.get_unix_time_from_system()}
 	changed.emit()
@@ -286,21 +286,61 @@ func to_dict() -> Dictionary:
 
 func from_dict(d: Dictionary) -> void:
 	reset()
-	level = int(d.get("level", 1))
-	xp = int(d.get("xp", 0))
-	for k: String in d.get("goods", {}):
-		goods[k] = int(d["goods"][k])
-	plots = d.get("plots", {})
-	for v: String in d.get("stock", {}):
-		for c: String in d["stock"][v]:
-			stock[v][c] = int(d["stock"][v][c])
-	for i: Variant in d.get("chests", []):
-		chests.append(int(i))
-	for k: String in d.get("stats", {}):
-		stats[k] = int(d["stats"][k])
-	claimed = d.get("claimed", [])
-	story = int(d.get("story", 0))
-	waypoints = d.get("waypoints", ["han"])
-	for k: String in d.get("weapons", {}):
-		weapons[k] = int(d["weapons"][k])
+	level = clampi(int(d.get("level", 1)), 1, 30)
+	xp = maxi(0, int(d.get("xp", 0)))
+	var saved_goods: Variant = d.get("goods", {})
+	if saved_goods is Dictionary:
+		for key: Variant in saved_goods:
+			var crop: String = str(key)
+			if CROPS.has(crop):
+				goods[crop] = maxi(0, int(saved_goods[key]))
+	var saved_plots: Variant = d.get("plots", {})
+	if saved_plots is Dictionary:
+		for key: Variant in saved_plots:
+			var plot: Variant = saved_plots[key]
+			if not (plot is Dictionary):
+				continue
+			var crop: String = str(plot.get("crop", ""))
+			var planted_at: Variant = plot.get("at", null)
+			if CROPS.has(crop) and (planted_at is int or planted_at is float):
+				plots[str(key)] = {"crop": crop, "at": float(planted_at)}
+	var saved_stock: Variant = d.get("stock", {})
+	if saved_stock is Dictionary:
+		for village_key: Variant in saved_stock:
+			var village: String = str(village_key)
+			var village_stock: Variant = saved_stock[village_key]
+			if not VILLAGES.has(village) or not (village_stock is Dictionary):
+				continue
+			for crop_key: Variant in village_stock:
+				var crop: String = str(crop_key)
+				if CROPS.has(crop):
+					stock[village][crop] = clampi(int(village_stock[crop_key]), 0, STOCK_MAX)
+	var saved_chests: Variant = d.get("chests", [])
+	if saved_chests is Array:
+		for index: Variant in saved_chests:
+			if (index is int or index is float) and not chests.has(int(index)):
+				chests.append(int(index))
+	var saved_stats: Variant = d.get("stats", {})
+	if saved_stats is Dictionary:
+		for key: Variant in saved_stats:
+			stats[str(key)] = maxi(0, int(saved_stats[key]))
+	var saved_claimed: Variant = d.get("claimed", [])
+	if saved_claimed is Array:
+		for quest_id: Variant in saved_claimed:
+			for quest: Dictionary in QUESTS:
+				if quest["id"] == str(quest_id) and not claimed.has(str(quest_id)):
+					claimed.append(str(quest_id))
+					break
+	story = clampi(int(d.get("story", 0)), 0, STORY.size())
+	var saved_waypoints: Variant = d.get("waypoints", ["han"])
+	if saved_waypoints is Array:
+		waypoints.clear()
+		for waypoint: Variant in saved_waypoints:
+			waypoints.append(str(waypoint))
+	var saved_weapons: Variant = d.get("weapons", {})
+	if saved_weapons is Dictionary:
+		for key: Variant in saved_weapons:
+			var hero: String = str(key)
+			if weapons.has(hero):
+				weapons[hero] = clampi(int(saved_weapons[key]), 1, 10)
 	changed.emit()

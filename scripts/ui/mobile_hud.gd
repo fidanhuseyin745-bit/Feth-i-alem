@@ -383,6 +383,9 @@ func _connect_player_signals() -> void:
 
 
 func _on_gold_earned(amount: int, total: int) -> void:
+	# Ekrandaki önemli bir yazının (görev, seviye, uyarı) üstüne yazma
+	if _status_time > 0.0 and not _status_label.text.begins_with("+"):
+		return
 	show_message("+%d altın  (Toplam: %d)" % [amount, total])
 
 

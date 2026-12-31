@@ -17,6 +17,7 @@ const VILLAGES: Dictionary = {
 	"bozkurt": {"name": "Bozkurt Köyü Pazarı", "mult": {"bugday": 1.6, "kavun": 0.8, "keten": 1.2}},
 	"akca": {"name": "Akça Kervan Pazarı", "mult": {"bugday": 0.8, "kavun": 1.5, "keten": 1.7}},
 }
+const FISH_PRICES: Dictionary = {"han": 14, "bozkurt": 17, "akca": 21}
 const QUESTS: Array[Dictionary] = [
 	{"id": "hasat", "text": "3 kez hasat yap", "stat": "harvest", "goal": 3, "gold": 80},
 	{"id": "ticaret", "text": "Pazarda 10 ürün sat", "stat": "sold", "goal": 10, "gold": 150},
@@ -73,7 +74,7 @@ func _ready() -> void:
 func reset() -> void:
 	level = 1
 	xp = 0
-	goods = {"bugday": 3, "kavun": 0, "keten": 0}
+	goods = {"bugday": 3, "kavun": 0, "keten": 0, "balik": 0}
 	plots = {}
 	stock = {}
 	for v: String in VILLAGES:
@@ -176,22 +177,45 @@ func harvest(id: String) -> String:
 # --- Ticaret -------------------------------------------------------------
 
 func sell_price(village: String, crop: String) -> int:
+	if crop == "balik":
+		return int(FISH_PRICES.get(village, 0))
+	if not VILLAGES.has(village) or not CROPS.has(crop):
+		return 0
 	return roundi(float(CROPS[crop]["price"]) * float(VILLAGES[village]["mult"][crop]))
 
 
 func buy_price(village: String, crop: String) -> int:
+	if not VILLAGES.has(village) or not CROPS.has(crop):
+		return 0
 	return ceili(float(CROPS[crop]["price"]) * float(VILLAGES[village]["mult"][crop]) * 1.3)
 
 
 func sell(village: String, crop: String, amount: int) -> int:
+	if amount <= 0 or not VILLAGES.has(village) or not goods.has(crop):
+		return 0
 	var n: int = mini(amount, int(goods[crop]))
 	if n <= 0:
 		return 0
 	goods[crop] = int(goods[crop]) - n
 	var total: int = n * sell_price(village, crop)
+	if total <= 0:
+		goods[crop] = int(goods[crop]) + n
+		return 0
 	_gold().call("add_resource", 0, total)
 	add_stat("sold", n)
 	return total
+
+
+func add_goods(item: String, amount: int) -> int:
+	if amount <= 0 or (not CROPS.has(item) and item != "balik"):
+		return 0
+	var current: int = int(goods.get(item, 0))
+	var added: int = mini(amount, maxi(0, BAG_MAX - current))
+	if added <= 0:
+		return 0
+	goods[item] = current + added
+	changed.emit()
+	return added
 
 
 func buy(village: String, crop: String) -> bool:
@@ -301,7 +325,7 @@ func from_dict(d: Dictionary) -> void:
 	if saved_goods is Dictionary:
 		for key: Variant in saved_goods:
 			var crop: String = str(key)
-			if CROPS.has(crop):
+			if CROPS.has(crop) or crop == "balik":
 				goods[crop] = maxi(0, int(saved_goods[key]))
 	var saved_plots: Variant = d.get("plots", {})
 	if saved_plots is Dictionary:

@@ -187,6 +187,7 @@ func _page_pause() -> void:
 		_text("Seviye %d   •   Deneyim %d/%d" % [Progress.level, Progress.xp, Progress.xp_needed()], 16)
 		for crop: String in Progress.CROPS:
 			_text("%s: %d" % [Progress.CROPS[crop]["name"], Progress.goods[crop]], 16)
+		_text("Balık: %d" % int(Progress.goods.get("balik", 0)), 16)
 		_button("Yemek ye", func() -> void:
 			var player: Node = get_tree().get_first_node_in_group("player")
 			player.call("eat")
@@ -219,6 +220,12 @@ func _page_market() -> void:
 		_button("Sat +%d" % Progress.sell_price(_village, crop), _trade.bind("sell", crop, 1), row, Color(0.20, 0.42, 0.30, 0.95))
 		_button("Hepsini sat", _trade.bind("sell", crop, 999), row, Color(0.20, 0.36, 0.30, 0.95))
 		_button("Al -%d" % Progress.buy_price(_village, crop), _trade.bind("buy", crop, 1), row, Color(0.40, 0.28, 0.18, 0.95))
+	var fish_count: int = int(Progress.goods.get("balik", 0))
+	if fish_count > 0:
+		var fish_row: HBoxContainer = _row()
+		_text("Balık\nçantada %d" % fish_count, 14, Color(0.94, 0.93, 0.88), fish_row)
+		_button("Balık sat +%d" % Progress.sell_price(_village, "balik"), _trade.bind("sell", "balik", 1), fish_row, Color(0.20, 0.42, 0.30, 0.95))
+		_button("Hepsini sat", _trade.bind("sell", "balik", 999), fish_row, Color(0.20, 0.36, 0.30, 0.95))
 	_button("Demirci: silahları bile (%d altın)" % int(manager.call("sharpen_price")), func() -> void:
 		_note = str(manager.call("buy", "sharpen"))
 		_render())

@@ -57,6 +57,9 @@ var _is_dead: bool = false
 var _slam_timer: float = 3.0
 var _slam_windup: float = 0.0
 var _slam_ring: MeshInstance3D
+var _boss_attack_kind: int = 0
+var _boss_attack_target: Vector3 = Vector3.ZERO
+var _boss_warning: MeshInstance3D
 var _attack_timer: float = 0.0
 var _knockback_velocity: Vector3 = Vector3.ZERO
 var _target_player: Node3D
@@ -173,45 +176,77 @@ func reach_bonus() -> float:
 	return (_size_factor() - 1.0) if _size_factor() > 1.0 else 0.0
 
 
-# Tepegöz öfkesi: canı yarıya inince uyarı halkası çizip yeri döver
+# Tepegöz öfkesi: canı yarıya inince sırayla üç uyarı halkalı saldırı yapar.
 func _update_slam(delta: float, dist: float) -> bool:
 	if enemy_type != EnemyType.TEPEGOZ_BOSS or health > max_health * 0.5:
 		return false
 	if _slam_windup > 0.0:
 		_slam_windup -= delta
 		if _slam_windup <= 0.0:
-			_slam_ring.visible = false
-			Fx.shock_ring(get_parent(), global_position, 7.5, Color(1.0, 0.55, 0.2, 0.9))
-			Fx.sparks(get_parent(), global_position + Vector3(0.0, 0.3, 0.0), Color(0.6, 0.4, 0.25), 24, 9.0)
-			Sfx.play("toprak", 0.0, 0.05)
-			if _target_player.has_method("add_camera_shake"):
-				_target_player.call("add_camera_shake", 0.4)
-			if dist <= 7.0 and _target_player.has_method("take_damage"):
-				var push: Vector3 = (_target_player.global_position - global_position).normalized()
-				_target_player.call("take_damage", 45.0, push * 12.0)
+			_boss_warning.visible = false
+			_resolve_boss_attack(dist)
 		return true
 	_slam_timer -= delta
-	if _slam_timer > 0.0 or dist > 9.0:
+	if _slam_timer > 0.0 or dist > 18.0:
 		return false
-	_slam_timer = 6.0
-	_slam_windup = 1.2
-	if _slam_ring == null:
-		var disc := CylinderMesh.new()
-		disc.top_radius = 7.0
-		disc.bottom_radius = 7.0
-		disc.height = 0.1
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(1.0, 0.15, 0.05, 0.4)
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_slam_ring = MeshInstance3D.new()
-		_slam_ring.mesh = disc
-		_slam_ring.material_override = mat
-		_slam_ring.position = Vector3(0.0, 0.3, 0.0)
-		add_child(_slam_ring)
-	_slam_ring.visible = true
+	_slam_timer = 5.5
+	_slam_windup = 1.35
+	_boss_attack_kind = (_boss_attack_kind + 1) % 3
+	var radius: float = [7.0, 4.2, 11.0][_boss_attack_kind]
+	_boss_attack_target = global_position if _boss_attack_kind == 2 else _target_player.global_position
+	if _boss_attack_kind == 0:
+		_boss_attack_target = global_position
+	_show_boss_warning(radius, _boss_attack_target)
 	_model.act("1H_Melee_Attack_Chop", 1.3)
 	return true
+
+
+func _show_boss_warning(radius: float, at: Vector3) -> void:
+	if _boss_warning == null:
+		var disc := CylinderMesh.new()
+		disc.top_radius = 1.0
+		disc.bottom_radius = 1.0
+		disc.height = 0.12
+		disc.radial_segments = 32
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(1.0, 0.15, 0.05, 0.48)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_boss_warning = MeshInstance3D.new()
+		_boss_warning.mesh = disc
+		_boss_warning.material_override = mat
+		_boss_warning.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_boss_warning)
+	var warning_at := at
+	var world: Node = get_tree().get_first_node_in_group("world_bootstrap")
+	if world != null:
+		warning_at.y = float(world.call("get_terrain_height", at.x, at.z)) + 0.12
+	else:
+		warning_at.y = global_position.y + 0.12
+	_boss_warning.position = to_local(warning_at)
+	_boss_warning.scale = Vector3(radius, 1.0, radius)
+	_boss_warning.visible = true
+
+
+func _resolve_boss_attack(dist: float) -> void:
+	var center: Vector3 = _boss_attack_target
+	var radius: float = [7.0, 4.2, 11.0][_boss_attack_kind]
+	var damage: float = [45.0, 34.0, 30.0][_boss_attack_kind]
+	var delta_to_player: Vector3 = _target_player.global_position - center
+	delta_to_player.y = 0.0
+	var hit: bool = delta_to_player.length() <= radius
+	if _boss_attack_kind == 2:
+		hit = dist <= radius and dist >= 3.0
+	Fx.shock_ring(get_parent(), center, radius, Color(1.0, 0.55, 0.2, 0.9))
+	Fx.sparks(get_parent(), center + Vector3(0.0, 0.3, 0.0), Color(0.6, 0.4, 0.25), 24, 9.0)
+	Sfx.play("toprak", 0.0, 0.05)
+	if _target_player.has_method("add_camera_shake"):
+		_target_player.call("add_camera_shake", 0.4)
+	if hit and _target_player.has_method("take_damage"):
+		var push: Vector3 = (_target_player.global_position - center).normalized()
+		if push.length_squared() < 0.01:
+			push = Vector3.FORWARD
+		_target_player.call("take_damage", damage, push * 12.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -404,4 +439,6 @@ func _die() -> void:
 	Sfx.play("olum", -6.0, 0.15)
 	if _slam_ring != null:
 		_slam_ring.visible = false
+	if _boss_warning != null:
+		_boss_warning.visible = false
 	get_tree().create_timer(1.6).timeout.connect(queue_free)

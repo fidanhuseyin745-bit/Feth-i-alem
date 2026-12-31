@@ -44,6 +44,7 @@ var _menu: Control
 var _conquest_ui: Control
 var _buttons: Array[RoundButton] = []
 var _touches: Dictionary = {}
+var _ignored_button_touches: Dictionary = {}
 var _btn_attack: RoundButton
 var _btn_skill: RoundButton
 var _btn_burst: RoundButton
@@ -127,6 +128,7 @@ func release_controls() -> void:
 	for index: int in _touches.keys():
 		(_touches[index] as RoundButton).release()
 	_touches.clear()
+	_ignored_button_touches.clear()
 	_reset_joystick()
 
 
@@ -503,10 +505,16 @@ func _input(event: InputEvent) -> void:
 			return
 		for btn: RoundButton in _buttons:
 			if btn.contains(at):
+				get_viewport().set_input_as_handled()
+				if _touches.values().has(btn):
+					_ignored_button_touches[index] = true
+					return
 				_touches[index] = btn
 				btn.press()
-				get_viewport().set_input_as_handled()
 				return
+	elif _ignored_button_touches.has(index):
+		_ignored_button_touches.erase(index)
+		get_viewport().set_input_as_handled()
 	elif _touches.has(index):
 		(_touches[index] as RoundButton).release()
 		_touches.erase(index)

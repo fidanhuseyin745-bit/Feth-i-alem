@@ -31,6 +31,8 @@ const QUESTS: Array[Dictionary] = [
 	{"id": "bas_savasci", "text": "Seviye 10 ol", "stat": "level", "goal": 10, "gold": 450},
 ]
 const STOCK_MAX: int = 10
+const DAILY_REWARD_PATH: String = "user://gunluk_odul.cfg"
+const DAILY_REWARD_GOLD: int = 100
 # Ana hikâye: hangi köylüyle, hangi şart sağlanınca konuşulur
 const STORY: Array[Dictionary] = [
 	{"npc": "han", "need": "", "gold": 30, "goal": "Han Otağı'nda Aybike Bacı ile konuş", "lines": [
@@ -216,6 +218,27 @@ func add_goods(item: String, amount: int) -> int:
 	goods[item] = current + added
 	changed.emit()
 	return added
+
+
+func claim_daily_reward() -> bool:
+	var date: Dictionary = Time.get_date_dict_from_system()
+	var today: String = "%04d-%02d-%02d" % [date["year"], date["month"], date["day"]]
+	var config := ConfigFile.new()
+	if config.load(DAILY_REWARD_PATH) not in [OK, ERR_FILE_NOT_FOUND]:
+		push_error("Günlük ödül kaydı okunamadı.")
+		return false
+	if str(config.get_value("gunluk", "son_tarih", "")) == today:
+		return false
+	config.set_value("gunluk", "son_tarih", today)
+	var err: Error = config.save(DAILY_REWARD_PATH)
+	if err != OK:
+		push_error("Günlük ödül kaydedilemedi: %s" % error_string(err))
+		return false
+	_gold().call("add_resource", 0, DAILY_REWARD_GOLD)
+	var conquest: Node = get_tree().get_first_node_in_group("conquest")
+	if conquest != null:
+		conquest.call("save_game")
+	return true
 
 
 func buy(village: String, crop: String) -> bool:

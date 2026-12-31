@@ -163,6 +163,7 @@ func switch_hero(index: int) -> bool:
 	_switch_timer = SWITCH_COOLDOWN
 	Fx.shock_ring(get_parent(), global_position, 2.2, Heroes.COLORS[Heroes.LIST[index]["element"]])
 	Sfx.play("savur", -8.0)
+	Progress.tutorial_hint("hero", "Kahraman değiştirmek için sağdaki yüz simgelerine dokun.")
 	return true
 
 
@@ -551,6 +552,8 @@ func _update_movement(delta: float) -> void:
 	var input_vec: Vector2 = _input_vector()
 	var move_dir: Vector3 = (Basis(Vector3.UP, _camera_yaw) * Vector3(input_vec.x, 0.0, input_vec.y)).normalized()
 	var is_moving: bool = move_dir.length_squared() > 0.01
+	if is_moving:
+		Progress.tutorial_hint("move", "Sol çubuğu sürükleyerek hareket et.")
 	var sprinting: bool = dash_held and is_moving and on_floor and not is_mounted and stamina > 1.0
 	var speed: float = MOUNTED_SPEED if is_mounted else FOOT_SPEED
 	if _swimming:
@@ -670,6 +673,7 @@ func _aim(max_distance: float) -> Node3D:
 func attack() -> bool:
 	if is_dead or _attack_cooldown_timer > 0.0:
 		return false
+	Progress.tutorial_hint("attack", "Kılıç simgesine dokunarak saldır; art arda vuruşlar kombodur.")
 	var h: Dictionary = Heroes.LIST[active]
 	_attack_cooldown_timer = float(h["cooldown"])
 	_combo_step = (_combo_step % COMBO_MAX) + 1
@@ -732,6 +736,7 @@ func _shoot(origin: Vector3, goal: Vector3, target: Node3D, damage: int, element
 func use_skill() -> bool:
 	if is_dead or float(party[active]["skill"]) > 0.0:
 		return false
+	Progress.tutorial_hint("skill", "Yetenek simgesi dolunca dokun; her kahramanın gücü farklıdır.")
 	var h: Dictionary = Heroes.LIST[active]
 	party[active]["skill"] = h["skill_cd"]
 	var target: Node3D = _aim(14.0)

@@ -33,6 +33,7 @@ const QUESTS: Array[Dictionary] = [
 const STOCK_MAX: int = 10
 const DAILY_REWARD_PATH: String = "user://gunluk_odul.cfg"
 const DAILY_REWARD_GOLD: int = 100
+const TUTORIAL_PATH: String = "user://ogretici.cfg"
 # Ana hikâye: hangi köylüyle, hangi şart sağlanınca konuşulur
 const STORY: Array[Dictionary] = [
 	{"npc": "han", "need": "", "gold": 30, "goal": "Han Otağı'nda Aybike Bacı ile konuş", "lines": [
@@ -67,10 +68,28 @@ var story: int = 0
 var waypoints: Array = []
 var weapons: Dictionary = {}
 var _restock: float = 0.0
+var _tutorial_seen: Dictionary = {}
 
 
 func _ready() -> void:
 	reset()
+	var tutorial_config := ConfigFile.new()
+	if tutorial_config.load(TUTORIAL_PATH) == OK:
+		var saved_seen: Variant = tutorial_config.get_value("ipuclari", "gorulen", {})
+		if saved_seen is Dictionary:
+			_tutorial_seen = saved_seen
+
+
+func tutorial_hint(id: String, text: String) -> void:
+	if bool(_tutorial_seen.get(id, false)):
+		return
+	_tutorial_seen[id] = true
+	var config := ConfigFile.new()
+	config.set_value("ipuclari", "gorulen", _tutorial_seen)
+	var err: Error = config.save(TUTORIAL_PATH)
+	if err != OK:
+		push_error("Öğretici ilerlemesi kaydedilemedi: %s" % error_string(err))
+	toast.emit(text)
 
 
 func reset() -> void:

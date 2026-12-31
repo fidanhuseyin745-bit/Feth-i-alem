@@ -210,7 +210,9 @@ func _show_boss_warning(radius: float, at: Vector3) -> void:
 		disc.height = 0.12
 		disc.radial_segments = 32
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(1.0, 0.15, 0.05, 0.48)
+		mat.albedo_color = Color(1.0, 0.15, 0.05, 0.3)
+		# Yamaçta toprağın altında kalmasın
+		mat.no_depth_test = true
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_boss_warning = MeshInstance3D.new()

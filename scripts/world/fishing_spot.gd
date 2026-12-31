@@ -33,7 +33,9 @@ func _ready() -> void:
 	var marker := Label3D.new()
 	marker.text = "BALIK"
 	marker.font_size = 30
-	marker.pixel_size = 0.012
+	marker.pixel_size = 0.006
+	marker.outline_size = 10
+	marker.visibility_range_end = 40.0
 	marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	marker.modulate = Color(0.65, 0.9, 1.0)
 	marker.position.y = 2.7

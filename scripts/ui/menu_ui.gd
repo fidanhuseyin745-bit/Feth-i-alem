@@ -129,6 +129,10 @@ func _page_title() -> void:
 	var gold := Color(1.0, 0.88, 0.55)
 	_text("ÖTÜKEN: KÖK BÖRÜ", 34, gold)
 	_text("Üç yiğit, dört kale, bereketli bozkır", 15)
+	if Progress.claim_daily_reward():
+		_text("Günlük ödül alındı: +%d altın!" % Progress.DAILY_REWARD_GOLD, 18, gold)
+	else:
+		_text("Günlük ödül: günde bir kez alınır.", 14, Color(0.82, 0.9, 0.72))
 	_button("Oyuna Başla", close, null, Color(0.20, 0.42, 0.34, 0.95))
 	_button("Nasıl Oynanır", open.bind("nasil"))
 	_button("Eminim, kaydı sil" if _confirm_new else "Yeni Sefer", _on_new_game, null, Color(0.42, 0.22, 0.18, 0.95))

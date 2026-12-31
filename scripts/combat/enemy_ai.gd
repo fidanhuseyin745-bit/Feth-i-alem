@@ -20,6 +20,7 @@ const GRAVITY: float = 24.0
 const CharModel = preload("res://scripts/core/char_model.gd")
 const Fx = preload("res://scripts/core/fx.gd")
 const Heroes = preload("res://scripts/player/heroes.gd")
+const LootPickup = preload("res://scripts/world/loot_pickup.gd")
 # EnemyType sırasıyla: model, boy, renk tonu
 const LOOKS: Array[Array] = [
 	["haydut", 2.0, Color(1.0, 0.78, 0.72)],
@@ -413,6 +414,38 @@ func _spawn_death_particles() -> void:
 	fx.finished.connect(fx.queue_free)
 
 
+func _drop_loot() -> void:
+	var roll: float = randf()
+	var kind: String = ""
+	var amount: int = 0
+	if enemy_type == EnemyType.TEPEGOZ_BOSS:
+		if roll < 0.65:
+			kind = "gold"
+			amount = randi_range(35, 65)
+		elif roll < 0.9:
+			kind = "food"
+			amount = 2
+	elif roll < 0.3:
+		kind = "gold"
+		amount = randi_range(8, 24)
+	elif roll < 0.48:
+		kind = "food"
+		amount = 1
+	if kind == "":
+		return
+	var pickup := LootPickup.new()
+	pickup.loot_kind = kind
+	pickup.amount = amount
+	var drop_at: Vector3 = global_position
+	var world: Node = get_tree().get_first_node_in_group("world_bootstrap")
+	if world != null:
+		drop_at.y = float(world.call("get_terrain_height", drop_at.x, drop_at.z))
+	else:
+		drop_at.y = maxf(0.0, drop_at.y - 0.6)
+	get_parent().add_child(pickup)
+	pickup.global_position = drop_at
+
+
 func _die() -> void:
 	if _is_dead:
 		return
@@ -430,6 +463,7 @@ func _die() -> void:
 		if _game_data.has_method("add_resource"):
 			_game_data.call("add_resource", 0, gold_reward)
 			_game_data.call("add_resource", 4, kut_reward)
+	_drop_loot()
 
 	enemy_defeated.emit(enemy_type, xp_reward, gold_reward)
 	# Yere yığılsın, sonra kaybolsun

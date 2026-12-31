@@ -79,6 +79,26 @@ static func place(parent: Node3D, name: String, at: Vector3, scale_f: float, yaw
 	return holder
 
 
+static func batch_placed(parent: Node3D, name: String, placements: Array[Array], solid: bool = true) -> MultiMeshInstance3D:
+	var mesh: Mesh = mesh_of(name)
+	var box: AABB = mesh.get_aabb()
+	var offset: Vector3 = -Vector3(box.get_center().x, box.position.y, box.get_center().z)
+	var transforms: Array[Transform3D] = []
+	for placement: Array in placements:
+		var at: Vector3 = placement[0]
+		var scale_f: float = placement[1]
+		var yaw: float = placement[2]
+		var rotation := Basis(Vector3.UP, yaw)
+		transforms.append(Transform3D(rotation * Basis.from_scale(Vector3.ONE * scale_f), at + rotation * (offset * scale_f)))
+		if solid:
+			var holder := Node3D.new()
+			holder.position = at
+			holder.rotation.y = yaw
+			parent.add_child(holder)
+			solid_box(holder, box.size * scale_f * 0.85)
+	return multi(parent, mesh, transforms)
+
+
 # Köşesi (0,0,0) olan hazır düzen: ortalamadan, olduğu gibi konur
 static func prop(parent: Node3D, name: String, at: Vector3, yaw: float = 0.0, see: float = 120.0) -> MeshInstance3D:
 	var node := MeshInstance3D.new()

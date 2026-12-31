@@ -42,10 +42,12 @@ func build(world: Node, at: Vector2, size: float, friendly: bool) -> void:
 		Build.solid_box(holder, Vector3(size * step + 0.5, 4.4, 1.9))
 	Build.multi(self, mesh, walls)
 
-	# Kapı kuleleri ve köşe kuleleri
+	# Kapı kuleleri ve köşe kuleleri aynı örgüyü paylaşır.
+	var towers: Array[Array] = []
 	for a: float in [gate_angle - step * 0.75, gate_angle + step * 0.75, gate_angle + PI * 0.5, gate_angle - PI * 0.5]:
 		var p: Vector2 = at + Vector2(cos(a), sin(a)) * size
-		_owned.append(Build.place(self, "kule", Vector3(p.x, _ground(world, p) - 0.3, p.y), 4.6))
+		towers.append([Vector3(p.x, _ground(world, p) - 0.3, p.y), 4.6, 0.0])
+	_owned.append(Build.batch_placed(self, "kule", towers))
 	# İç kale, kapının karşısında
 	var back: Vector2 = at - to_home * (size - 6.5)
 	_owned.append(Build.place(self, "kale_al", Vector3(back.x, _ground(world, back), back.y), 4.2, atan2(to_home.x, to_home.y)))
@@ -73,6 +75,9 @@ func _ground(world: Node, p: Vector2) -> float:
 # Kırmızı binaları mavi ikizleriyle değiştirir
 func set_friendly() -> void:
 	for holder: Node3D in _owned:
+		if holder is MultiMeshInstance3D:
+			(holder as MultiMeshInstance3D).multimesh.mesh = Build.mesh_of("kule_gok")
+			continue
 		var mi := holder.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 		var blue: String = "kale" if mi.mesh.get_aabb().size.y > 3.0 else "kule_gok"
 		mi.mesh = Build.mesh_of(blue)

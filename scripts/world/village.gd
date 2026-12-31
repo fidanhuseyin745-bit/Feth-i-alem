@@ -8,12 +8,16 @@ const Stall = preload("res://scripts/world/stall.gd")
 
 
 func build(world: Node, id: String, at: Vector2) -> void:
-	_put(world, "ev_a", at + Vector2(-15, -5), 5.5, 1.2)
-	_put(world, "ev_b", at + Vector2(-13, 13), 5.0, 2.4)
-	_put(world, "ev_a", at + Vector2(13, -11), 5.5, -0.7)
-	_put(world, "ev_b", at + Vector2(-4, -18), 5.0, 0.0)
-	_put(world, "degirmen", at + Vector2(19, -4), 6.5, -1.2)
-	_put(world, "kuyu", at + Vector2(-5, 5), 2.8, 0.0)
+	Build.batch_placed(self, "ev_a", [
+		[_on_ground(world, at + Vector2(-15, -5)), 5.5, 1.2],
+		[_on_ground(world, at + Vector2(13, -11)), 5.5, -0.7],
+	])
+	Build.batch_placed(self, "ev_b", [
+		[_on_ground(world, at + Vector2(-13, 13)), 5.0, 2.4],
+		[_on_ground(world, at + Vector2(-4, -18)), 5.0, 0.0],
+	])
+	Build.batch_placed(self, "degirmen", [[_on_ground(world, at + Vector2(19, -4)), 6.5, -1.2]])
+	Build.batch_placed(self, "kuyu", [[_on_ground(world, at + Vector2(-5, 5)), 2.8, 0.0]])
 
 	# Meydan eşyaları (araba, saman, odun, çiçek tarhı, sıra, çit): tek çizim
 	var base: Vector3 = _on_ground(world, at)
@@ -63,7 +67,3 @@ func build(world: Node, id: String, at: Vector2) -> void:
 
 func _on_ground(world: Node, p: Vector2) -> Vector3:
 	return Vector3(p.x, float(world.call("get_terrain_height", p.x, p.y)), p.y)
-
-
-func _put(world: Node, model: String, p: Vector2, scale_f: float, yaw: float) -> void:
-	Build.place(self, model, _on_ground(world, p), scale_f, yaw)

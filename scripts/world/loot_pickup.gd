@@ -56,10 +56,8 @@ func interact(hud: Node) -> void:
 		GameData.add_resource(GameData.ResourceType.ALTIN, amount)
 		hud.call("show_message", "+%d altın" % amount)
 	else:
-		var added: int = mini(amount, maxi(0, Progress.BAG_MAX - int(Progress.goods.get("bugday", 0))))
-		Progress.goods["bugday"] = int(Progress.goods.get("bugday", 0)) + added
+		var added: int = Progress.add_goods("bugday", amount)
 		if added > 0:
-			Progress.changed.emit()
 			Progress.toast.emit("Yiyecek bulundu: +%d buğday." % added)
 		else:
 			hud.call("show_message", "Çanta dolu; yiyecek alınamadı.")

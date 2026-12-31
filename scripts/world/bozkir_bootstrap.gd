@@ -16,6 +16,7 @@ const Village = preload("res://scripts/world/village.gd")
 const Chest = preload("res://scripts/world/chest.gd")
 const Npc = preload("res://scripts/world/npc.gd")
 const Waypoint = preload("res://scripts/world/waypoint.gd")
+const FishingSpot = preload("res://scripts/world/fishing_spot.gd")
 const DayCycle = preload("res://scripts/world/sky.gd")
 # [köy, model, ad, köy merkezine göre konum]
 const PEOPLE: Array[Array] = [
@@ -888,6 +889,12 @@ func _build_south_river_and_crossings() -> void:
 	deck.material_override = plank
 	bridge.add_child(deck)
 	river.add_child(bridge)
+	var fishing_spot := FishingSpot.new()
+	fishing_spot.name = "BalikNoktasi"
+	var fish_x: float = -28.0
+	var fish_z: float = 158.0 + sin(fish_x * 0.015) * 14.0 + 24.0
+	fishing_spot.position = Vector3(fish_x, get_terrain_height(fish_x, fish_z), fish_z)
+	river.add_child(fishing_spot)
 	_world_root.add_child(river)
 
 
